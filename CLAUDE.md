@@ -316,6 +316,7 @@ Ne commence pas une étape tant que la précédente n'est pas testée et commit�
 /cli          crate cassini : binaire unique — serve, mcp, run, replay
 /qgis-plugin  extension QGIS (Python, GPL) — l'interface du MVP
 /ai           crate cassini-ai : modèle local lié, planification
+/training     crate cassini-training : chaîne d'entraînement du modèle, jeu d'exemples tiré du registre
 /app          coquille Tauri + carte MapLibre — reporté en V2, conservé
 /fixtures     jeux de données de test, légers, pour la recette
 /docs         documentation, feuille de route
