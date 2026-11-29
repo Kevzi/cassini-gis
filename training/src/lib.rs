@@ -1765,9 +1765,9 @@ mod tests {
     #[test]
     fn the_pipeline_reads_the_family_names_and_constants_as_written_here() {
         // `pipeline.py` lit, avant le GPU, les noms (`Family {` puis `name: "…"` dans
-        // `families.rs`), `FOCUS_EXCLUDED`, `FOCUS_SEED`, `FOCUS_COUNT` et `DEFAULT_COUNT` dans
+        // `families/mod.rs`), `FOCUS_EXCLUDED`, `FOCUS_SEED`, `FOCUS_COUNT` et `DEFAULT_COUNT` dans
         // le texte des sources : la forme qu'il cherche doit rendre exactement ces valeurs.
-        let source = include_str!("families.rs");
+        let source = include_str!("families/mod.rs");
         let read: Vec<&str> = source
             .split("Family {")
             .skip(1)

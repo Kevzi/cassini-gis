@@ -10,7 +10,7 @@
 //! inventaires de QGIS, cités par leur `source`. Les phrases sont fabriquées ici, pas dans
 //! `tests/epreuve-modele-local/` (gelé), et le garde-fou de recouvrement de `training/` vérifie
 //! que le générateur ne les engendre pas. Deux phrases par commande ; les formes attendues sont
-//! celles du générateur (`training/src/families.rs`). Le titre d'un export n'est pas comparé,
+//! celles du générateur (`training/src/families/`). Le titre d'un export n'est pas comparé,
 //! seulement non vide. Une commande est apprise si au moins une de ses deux phrases rend le plan
 //! conforme. Un carroyage sans système (`GRID_QUESTION`) doit rendre une question, jamais un plan.
 //!

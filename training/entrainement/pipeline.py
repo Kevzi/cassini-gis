@@ -136,7 +136,7 @@ PARENT_REPORT = "rapport.json"
 PARENT_ADAPTER_DIR = Path("travail") / "adaptateur-hf"
 ADAPTER_CONFIG = "adapter_config.json"
 ADAPTER_WEIGHTS = "adapter_model.safetensors"
-FAMILIES_SOURCE = ROOT / "training" / "src" / "families.rs"
+FAMILIES_SOURCE = ROOT / "training" / "src" / "families" / "mod.rs"
 GENERATOR_SOURCE = ROOT / "training" / "src" / "lib.rs"
 FOCUS_EXCLUDED_LIST = re.compile(r"pub const FOCUS_EXCLUDED: &\[&str\] = &\[(.*?)\];", re.S)
 # `Family {`, des lignes de commentaire éventuelles, puis `name: "…"` : la forme que le test
@@ -465,7 +465,7 @@ def check_parent(parent: Parent) -> None:
 
 
 def known_families() -> list[str]:
-    """Les noms des familles du générateur, lus dans `training/src/families.rs` (le
+    """Les noms des familles du générateur, lus dans `training/src/families/mod.rs` (le
     générateur refuse aussi tout nom inconnu, en code 2)."""
     try:
         names = FAMILY_NAME.findall(FAMILIES_SOURCE.read_text(encoding="utf-8"))
