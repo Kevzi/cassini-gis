@@ -151,8 +151,6 @@ Si le premier champ est facultatif, la règle suivante se décline en deux varia
 
 ## Review Triage Log
 
-## Review Triage Log
-
 Passe 1 (thorough : blind-hunter, edge-case-hunter, verification-gap, intent-alignment).
 Verdicts : high 0, medium 6, low 9, false 1, maybe-false 0. Corrigés 11 (patch, même implémenteur), reportés 3, rejetés 1.
 

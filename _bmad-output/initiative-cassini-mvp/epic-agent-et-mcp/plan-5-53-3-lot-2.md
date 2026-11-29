@@ -1,7 +1,7 @@
 ---
 title: 'echelle_utm_reel et terrain_reel portées à 40-50 phrases écrites à la main, refus compris (livrable 3 de 5.53, lot 2)'
 type: 'feature'
-ticket: '' # livrable de 5.53, plan rattaché à story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md
+ticket: '53d' # livrable de 5.53, plan rattaché à story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md
 created: '2026-11-11'
 status: 'built'
 baseline_revision: '9ad0716d1a7d3297a345181b029addf47163bc4a'
@@ -149,8 +149,6 @@ Environnement : `LIBCLANG_PATH` vers un `libclang.so`, `BINDGEN_EXTRA_CLANG_ARGS
 - À faire par le propriétaire avant le commit : relire les 72 phrases neuves.
 
 ## Plan Change Log
-
-## Review Triage Log
 
 ## Review Triage Log
 

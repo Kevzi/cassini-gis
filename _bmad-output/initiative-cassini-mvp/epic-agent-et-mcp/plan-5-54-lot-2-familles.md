@@ -1,7 +1,7 @@
 ---
 title: "5.54 lot 2 — familles du jeu de la première séance continue"
 type: 'feature'
-ticket: ''
+ticket: '54b'
 created: '2026-11-11'
 status: 'built'
 baseline_revision: '0043f36b41798e0febe2d31ca38f2d91630c493f'
@@ -79,8 +79,6 @@ context:
 - Le recoupement en Lambert-93 vise juste grâce à `lambert93_to_lat_lon` (inverse de la projection, constantes IGN), écrit dans le générateur.
 
 ## Plan Change Log
-
-## Review Triage Log
 
 ## Design Notes
 

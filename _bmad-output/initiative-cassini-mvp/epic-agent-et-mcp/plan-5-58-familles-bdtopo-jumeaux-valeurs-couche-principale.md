@@ -1,7 +1,7 @@
 ---
 title: "Trois familles d'entraînement tirées des ratés de la recette 5.50 : jumeaux BD TOPO, couche trouvée par une valeur, couche principale"
 type: 'feature'
-ticket: ''
+ticket: '58'
 created: '2026-11-13'
 status: 'built'
 baseline_revision: '96a1e4e60fb9215895daded1cf3cf0994d0265c5'

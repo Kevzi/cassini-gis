@@ -1,7 +1,7 @@
 ---
 title: "5.54 séance 2 — refus moins réflexes, contraste ligne de vue/recoupement, rappel stratifié"
 type: 'feature'
-ticket: ''
+ticket: '54c'
 created: '2026-11-12'
 status: 'built'
 baseline_revision: '4fc3fe33cd31f6f7e9e9c3f8962c7bc1f0f66663'
@@ -109,8 +109,6 @@ Party (ingénieur ML, géomaticien, architecte) :
 - 2026-11-12 — **poids globaux de `ligne_de_vue` (4) et `recoupement` (3) gardés**, au lieu de ≈ 3 et ≈ 2 (décision 3) : les baisser les retirerait du jeu complet, contre la cause d'oubli (Design Notes) ; le rapport 3:2 voulu est tenu dans la liste de la séance 2 (13 % et 10 % de ses poids).
 - 2026-11-12 — **état du script de nuit** : `nuit-ajuste-continu-5-54-2.etat` au lieu de `nuit-5-54.etat`, pour que la séance 2 ne vide pas le verdict de la séance 1 ; règle d'installation mise à jour.
 - 2026-11-12 — **fichier `<rappel>.familles.json`** et **`RECALL_VERSION`** ajoutés après revue : la chaîne revérifie le plancher après l'écart des exemples trop longs, et la reprise compare la version de l'algorithme.
-
-## Review Triage Log
 
 ## Review Triage Log
 

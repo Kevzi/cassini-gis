@@ -160,8 +160,6 @@ Pourquoi `set_peft_model_state_dict` après `get_peft_model` plutôt que `PeftMo
 
 ## Review Triage Log
 
-## Review Triage Log
-
 Passe 1 (thorough : blind-hunter, edge-case-hunter, verification-gap, intent-alignment).
 Verdicts : high 0, medium 10, low 8, false 0, maybe-false 0. Corrigés 17 (patch, même implémenteur), reportés 1, rejetés 0.
 

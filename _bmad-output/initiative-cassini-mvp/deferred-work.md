@@ -580,6 +580,8 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-rejeu-sans-poignee-de-main-system-about-ne-s-ajoute-plus-au-plan.md`
   summary: Une seconde fenêtre QGIS en lecture seule montre le bandeau `refused` avec le bouton « Choisir le noyau », qui ne sert à rien, et sans « Relancer » une fois la première fenêtre fermée.
   evidence: `panel.py:126` (`"refused": ("refused", "choose")`) ; avant 5.32 la lecture seule tombait déjà sur ce bandeau ; depuis 5.32 le message du noyau y est affiché, mais l'action reste celle d'un refus de version (relecture `thorough` de 5.32, passe 3).
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `qgis-plugin/cassini_qgis/panel.py:183` mappe encore `"refused"` sur `("refused", "choose")` (commentaire « pas de Relancer »). Ticket à proposer (non créé) : « Une seconde fenêtre en lecture seule ne propose pas Choisir le noyau ».
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-suite-de-bout-en-bout-phrase-plan-valide-execution-rejeu-san-plan.md`
   summary: Deux rejeux de suite dans la même session QGIS, sans rouvrir le projet : le second rend `replay.diverged` à l'étape 1, alors que le journal est bon.
@@ -590,31 +592,47 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-deux-rejeux-de-suite-dans-la-meme-session-qgis-plan.md`
   summary: Les dossiers de repli `replay-<n>/` du rejeu ne sont jamais nettoyés une fois `replay/` redevenu libre.
   evidence: relecture thorough de 5.35 ; `fresh_replay_dir` ne vide que le dossier qu'il va utiliser ; accumulation bornée à un dossier par rejeu tenu par QGIS, GeoPackage et PDF périmés restent sur disque. Remède possible : balayage best-effort des `replay-<n>/` inutilisés après un rejeu réussi.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `core/src/journal/mod.rs:1951-1966` (`fresh_replay_dir`) ne vide que le dossier qu'il va utiliser, aucun balayage des `replay-<n>/`. Gravité faible (accumulation bornée par `REPLAY_FALLBACKS`, mod.rs:2289).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-deux-rejeux-de-suite-dans-la-meme-session-qgis-plan.md`
   summary: Le bilan du rejeu ne dit pas dans quel dossier (`replay/` ou `replay-<n>/`) les sorties ont été écrites.
   evidence: relecture thorough de 5.35 ; `ReplayReport` reste `{steps, identical}` ; `qgis-plugin/tests/probe_end_to_end.py:235-239` lit `replay/` en dur. Ajouter le dossier (relatif, POSIX) au bilan touche la surface publique de `journal.replay`.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `ReplayReport` (`core/src/journal/mod.rs:1734-1742`) ne porte que `steps`, `identical` et `warnings`, pas le dossier de sortie. Toucherait la surface publique de `journal.replay`.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-deux-rejeux-de-suite-dans-la-meme-session-qgis-plan.md`
   summary: La sortie `journal.io` de `fresh_replay_dir` (tous les dossiers en échec, `replay/` sans fichier) n'est couverte par aucun test.
   evidence: relecture thorough de 5.35 (verification-gap) ; seul le cas `replay.output_locked` est testé.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : aucune occurrence de `journal.io` dans `core/src/journal/tests.rs` ; seul `replay.output_locked` est testé (tests.rs:1554). Ticket à proposer (non créé) : test de la sortie `journal.io` de `fresh_replay_dir`.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-second-rejeu-dans-la-meme-session-qgis-l-export-pdf-voit-les-plan.md`
   summary: Un export journalisé après un rejeu, dans la même session QGIS, dessine et compte les couches posées par ce rejeu ; un rejeu suivant les laisse hors de la carte (mémoire du noyau) et diverge à l'export.
   evidence: Relecture 5.36 (edge-case et blind hunter). Les exports hors rejeu ne reçoivent jamais `leave_out` ; le cas divergeait déjà avant 5.36, donc hors de l'intention de ce ticket.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-l-export-pdf-prend-une-echelle-demandee-plan.md`
   summary: Le refus du cadre vide d'un export à l'échelle juge les emprises des couches, pas leurs entités : un cadre dans un trou d'une couche éparse sort un PDF vide.
   evidence: `layout_export.py` `_touches` compare `carte.extent()` aux emprises ; une requête d'entités sur le cadre (limite 1) trancherait (relecture 5.38, constat 21).
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `qgis-plugin/cassini_qgis/layout_export.py:1388` juge encore le cadre par `_touches(e, done["extent"])` sur les emprises des couches (`_touches`, l. 1095), pas sur leurs entités.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-l-export-pdf-prend-une-echelle-demandee-plan.md`
   summary: `LayoutBackend.canvas_center` (centre de la vue QGIS réelle, reprojeté) n'est exécuté par aucun test ni sonde.
   evidence: la sonde tourne sans `iface` ; seule l'étape 4 de la recette du README le couvre ; une sonde avec fenêtre QGIS le vérifierait (relecture 5.38, constat 22).
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `canvas_center` n'apparaît dans `qgis-plugin/tests/` que comme doublure (`test_layout_export.py:36`) ; le vrai (`layout_export.py:472`) n'est exécuté par aucun test ni sonde.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-l-export-pdf-prend-une-echelle-demandee-plan.md`
   summary: Un journal qui contient une etape deleguee en erreur (ex. export PDF refuse) ne se rejoue pas : `Replay::run` reclame quand meme le fichier de sortie de l'etape et rend `replay.diverged`.
   evidence: recette 5.38 du 2026-11-03 (projet-sonde-5-38) : etape 2 `layout.export_pdf` en `layout.bad_params`, rejeu « la sortie out ... est absente ou vide » ; dans `core/src/journal/mod.rs`, la boucle `for name in &spec.output_params` ne saute pas les lignes portant `error`. Anterieur a 5.38.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code). Indice : `core/src/journal/mod.rs:2199` produit toujours « absente ou vide ».
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-l-export-pdf-prend-une-echelle-demandee-plan.md`
   summary: Le schema de `layout.export_pdf` admet un titre vide, que le geste refuse ensuite (`layout.bad_params`) : le modele de base a ecrit `"title": ""` pour « Exporte la carte au 1:25 000 ».
   evidence: recette 5.38 (Qwen3.5-9B) ; `LayoutExportPdfParams.title` sans longueur minimale ni controle a la deserialisation, contrairement a `scale`. Anterieur a 5.38.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 : `LayoutExportPdfParams.title` (`core/src/commands/layout_export_pdf.rs:211`) n'a ni longueur minimale ni contrôle visible à la désérialisation (la doc dit « Ne doit pas être vide »).
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-raster-et-terrain/story-traceur-le-noyau-lit-et-ecrit-un-mnt-geotiff-dans-un-module-plan.md`
   summary: Le module `dem` hérite de la limite de décodage par défaut de `tiff` (environ 256 Mo) : un très grand MNT (1 m sur une commune) est refusé en `dem.unsupported` sans seuil annoncé.
   evidence: relecture 4.1, constat 8 ; fixer `Limits` et documenter la taille maximale avec la première commande de terrain (4.2).
@@ -657,6 +675,8 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-re-entrainement-groupe-commandes-de-terrain-et-export-a-l-ec-plan.md`
   summary: Au prochain ré-entraînement groupé, élargir `foreign_point` (point UTM d'un autre fuseau que le MNT, forme « X / Y (WGS84) » de S25) et ajouter à `terrain_reel` des phrases de refus (point hors système, terrain puis statistique) et une ligne de vue au système écrit une fois.
   evidence: Relecture thorough de 5.41 : `foreign_point` ne tire que Lambert-93/WGS84 autour de Paris, jamais 32N sur 31N ; S25 échoue encore ; `terrain_reel` n'attend que des plans. Changer le générateur maintenant désaccorderait le modèle installé.
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Résolu pour `foreign_point` : élargi en 11.12 (`training/src/families.rs:6329-6345`, UTM 31N/32N sur Lambert-93, 32N sur MNT en 31N et inversement). Les phrases de refus de `terrain_reel` relèvent de 5.53 livrable 3 lot 2 (entrée 53d, `plan-5-53-3-lot-2.md`) ; la ligne de vue au système écrit une fois n'a pas été revérifiée.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-raster-et-terrain/bug-le-rejeu-diverge-quand-un-raster-de-terrain-precede-un-export-plan.md`
   summary: Avant la publication (étape 7), empêcher qu'une extension d'après 4.9 tourne avec un noyau d'avant 4.9 (ou l'inverse) : les rasters du noyau ne s'ouvriraient plus, sans message ; monter la version du protocole ou vérifier au `session.hello` que le noyau dicte `layer.open_raster`.
@@ -743,10 +763,14 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/bug-le-test-d-extinction-du-canal-d-ia-externe-avec-des-relais-m-plan.md`
   summary: Le test a_relay_that_stops_reading_does_not_hold_the_switch_off ne prouve le garde-fou des lignes en file (5.43) que sous charge ; au repos, sa suppression passerait sous le seuil d'1 s.
   evidence: Mesure du 2026-11-06 sous Windows : sans correctif, 0,79 s au repos, et de 1,27 à 1,49 s sous charge (la mutation échoue 3 fois sur 3). Il faudrait un test qui compte les réponses traitées après l'extinction, ou une inondation plus forte sans faire exploser la mémoire.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : le test (`core/tests/canal_externe.rs:684`) garde un seuil d'une seconde qui ne tient que sous charge (commentaire l. 690-693) ; aucun test ne compte les réponses traitées après l'extinction. Ticket à proposer (non créé) : « Test de l'extinction qui compte les réponses traitées après l'extinction ».
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/bug-le-test-de-fermeture-du-canal-d-ia-externe-echoue-de-temps-e-plan.md`
   summary: Sous Windows, si un relais prend la seule instance de tube en attente juste avant la fermeture, `wake` peut attendre jusqu'à ~5 s (WaitNamedPipeW) une instance qui ne viendra plus, et retarder l'extinction.
   evidence: maybe-false, gravité medium non vérifiée ; existait avant 5.42 (relecture rapide de 5.42). Preuve : mesurer sous Windows le temps de `session.external {enabled:false}` avec un relais qui se connecte juste avant.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 : `wake` (`core/src/external/mod.rs:104`) ; `WaitNamedPipeW` côté Windows (`core/src/external/windows.rs:332`, 500 ms par essai). La mesure demandée n'a pas été faite.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-geometrie-et-terrain-etendu/story-format-orientation-et-carroyage-de-la-mise-en-page-plan.md`
   summary: La famille de refus « papier » du générateur (`refus_hors_registre`, cas 1, `ONLY_A4`, `training/src/families.rs`) apprend au modèle à refuser « exporte en A3 », « en portrait », « en A0 », que `layout.export_pdf` sait désormais faire (`page_size`, `orientation`, `grid`) ; à remplacer par des plans au ré-entraînement (entrée 16), avec une famille pour le carroyage.
@@ -1002,15 +1026,23 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-vue-triee-branchee-a-la-composition-cache-place-a-la-fin-de-plan.md`
   summary: Pour 5.49 — sous le seuil du tri (17 000 caractères depuis 48), une vue peut dépasser la borne des prompts de l'entraînement (12 900 caractères) : Annecy, pris dans QGIS, fait 16 597 caractères ; les petits projets du générateur n'en approchent jamais.
   evidence: mesure du 2026-11-10 (`inventaire-qgis.py`, hors dépôt) ; le modèle installé tient pourtant Annecy à 17/20. À regarder en 5.49 : familles à couches larges (une couche de 86 champs) jusqu'à ≈ 16 000 caractères, ou garder l'écart mesuré.
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Résolu : la borne des prompts d'entraînement est passée à 19 000 caractères (`training/src/lib.rs:41`, `MAX_PROMPT_CHARS`, commit a1a0f1f « 5.49 : borne des prompts portée à 19 000 »), au-dessus des 16 597 d'Annecy.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-vue-triee-branchee-a-la-composition-cache-place-a-la-fin-de-plan.md`
   summary: le mot « zonage » ne trouve pas la couche ZONE_URBA (« zone ») : la phrase « Mets le zonage du PLUi aux couleurs du CNIG » ne la détaille pas sur le gros projet, la redemande élargie la rattrape si le plan prend un champ.
   evidence: mesure du 2026-11-10 sur l'inventaire réel ; une racinisation du français (« zonage » → « zon ») toucherait aussi « garage » → « gare » ; laissé à la redemande et à l'apprentissage (5.49, 5.50).
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, décision de l'entrée elle-même : laissé à la redemande élargie et à l'apprentissage (5.49, 5.50) ; non revérifié le 2026-11-29.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-vue-triee-branchee-a-la-composition-cache-place-a-la-fin-de-plan.md`
   summary: sur le projet de 63 couches, la première lecture de `project.inventory` par QGIS prend 39 s (Annecy : 30 s) : elle s'ajoute à la première phrase de la session.
   evidence: `inventaire-qgis.py` du 2026-11-10, hors dépôt ; c'est l'inventaire en tâche de fond à l'ouverture déjà reporté (mémoire du 2026-11-08).
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code). Lié à l'inventaire en tâche de fond déjà reporté.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-vue-triee-branchee-a-la-composition-cache-place-a-la-fin-de-plan.md`
   summary: Pour 5.49 — depuis le seuil de 17 000, les gros projets du générateur dont les couches de l'utilisateur tiennent sous ce seuil sont vus en entier et, au-delà de 12 900 caractères de prompt, écartés (443 au jeu par défaut) : le modèle ne voit aucun projet moyen entre ≈ 11 500 et 17 000 caractères, la taille d'Annecy.
   evidence: régénération du 2026-11-10 (graine 1, 8 600) : `gros_projet` 2 033 gardés (23,6 %, la barre de 23 % tient de peu), 443 écartés ; à trancher avant l'entraînement : borne de prompt plus haute pour ces exemples (`MAX_LENGTH`), ou remplissages plus légers.
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Résolu : la borne des prompts d'entraînement est passée à 19 000 caractères (`training/src/lib.rs:41`, commit a1a0f1f), ce qui garde les gros projets entre 12 900 et 17 000 caractères.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-catalogue-etendu-qgis/story-conversion-d-un-raster-en-geotiff-data-convert-raster-plan.md`
   summary: `data.convert_raster` fixe `DATA_TYPE` à l'index 6 (Float32) de `gdal:warpreproject`, relu sous QGIS 3.44 seulement ; à vérifier sous QGIS 4.x.
   evidence: non vérifié (medium s'il change) ; la sonde `probe_convert_raster.py` sous un QGIS 4.x le tranche (type du GeoTIFF écrit).
@@ -1027,6 +1059,8 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-re-entrainement-groupe-grands-inventaires-gros-projets-couch-plan.md`
   summary: après le jeu de 5.49, le refus des statistiques par zone d'un raster recule (S15 réponse coupée pour les trois candidats ; S23, S24 plan rendu pour b et la fusion) ; RA05 (`begins_with` au lieu de l'égalité) et RA09 (tampon sans distance → 10 m au lieu d'une question) restent ratés par les trois candidats.
   evidence: nuit du 2026-11-10 au 11, `~/cassini-entrainement/5-49-mesures/` ; à corriger par le générateur (exemples de refus des statistiques par zone d'un raster, question du tampon sans distance) avant le prochain entraînement, jamais par un pansement.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/plan-generateur-apres-5-49.md`
   summary: `refus_stats_raster`, branche du champ de vision puis statistique (venue de 5.41) : une demande à un mot de S24 (« de hauteur » contre « de haut ») reste possible au tirage.
@@ -1053,52 +1087,78 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md`
   summary: Barre par commande : aucune phrase n'attend un refus ; la sorte `refusal` est prise en charge mais jamais mesurée (S15, refus coupé, en relève).
   evidence: relecture thorough du 2026-11-11 (blind-hunter, intent-alignment) ; 97 plans, 2 questions, 0 refus. À ajouter avec le livrable 3 (barres à 40-50 phrases).
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
   resolution: Clos par 5.53, livrable 3, lot 1 (décision D3 du 2026-11-11) : la barre par commande n'est pas touchée ; la sorte `refusal` est mesurée par `plan_reel` (4 refus neufs, 9 en tout) et `question_reel` (4 refus neufs), chacun avec `missing`, contrôlé contre le registre.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md`
   summary: Comparaison de l'essai réel stricte sur les paramètres par défaut (`dissolve: false`, `north` implicite) et l'ordre des listes de type ensemble (`layers`, `leave_out`, `observers`).
   evidence: relecture du 2026-11-11 (edge-case-hunter, blind-hunter) ; même rigueur que les autres barres (epic11_reel, style_reel), donc comparaison juste entre modèles ; à trancher avec le livrable 2 si un modèle juste est sous-noté.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md`
   summary: Le test relit le filtre « offerte » (`!dictated_by_core`) au lieu d'appeler `offered` d'`ai/src/plan.rs`, privé ; un changement du filtre du produit ne serait pas suivi.
   evidence: relecture intent-alignment du 2026-11-11 ; les deux coïncident à f574fff ; rendre `offered` public ajoute une surface d'API, hors d'un correctif.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `offered` reste privé (`ai/src/plan.rs:124`, `fn offered`) ; le test relit toujours le filtre.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md`
   summary: Le relevé de l'essai réel (lignes `SCORE` sur la sortie d'erreur, sans nom ni empreinte du modèle) doit être fixé dans un format lisible par la barre de non-oubli ; un pas raté d'un enchaînement compte contre la commande étiquette seule.
   evidence: relecture blind-hunter du 2026-11-11 ; à décider dans le livrable 2, qui lit ces relevés.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-2-barre-de-non-oubli.md`
   summary: Barre de non-oubli : deux relevés de même total sur des phrases différentes se comparent (recettes QGIS, et essais GPU dont le test a changé) ; porter dans le relevé l'empreinte du fichier de phrases, ou la révision git du test.
   evidence: relecture edge-case du 2026-11-11 ; la ligne `phrases :` ne donne que le chemin, pas le contenu, et un essai GPU ne dit pas de quelle révision du test il vient.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-2-barre-de-non-oubli.md`
   summary: Brancher `non_oubli.py` sur les scripts de nuit (hors dépôt) pour qu'un candidat refusé ne soit jamais proposé à l'installation.
   evidence: relecture intent-alignment du 2026-11-11 : l'outil rend un code de sortie, rien ne l'applique encore.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code). Scripts de nuit hors dépôt.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-3-barres-elargies.md`
   summary: 5.53, livrable 3, lot 2 — `echelle_utm_reel` et `terrain_reel` portées à 40-50 phrases écrites à la main (`phrases.json` par barre, élargies en place), au moins 3 refus chacune, seuils proportionnels arrondis vers le bas (7/8 → 35/40).
   evidence: livrable 3 découpé en trois lots par le propriétaire le 2026-11-11 (décisions D1-D6 du plan du lot 1) ; une tâche courte par session (§8).
+  status: ticket, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Devenu l'entrée 53d de `epic-agent-et-mcp/tickets.toml` (plan `plan-5-53-3-lot-2.md`, status built), créée le 2026-11-29 par l'action A3 de la rétro.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-3-barres-elargies.md`
   summary: 5.53, livrable 3, lot 3 — `epic11_reel` et `style_reel` portées à 40-50 phrases écrites à la main, au moins 3 refus chacune, seuils proportionnels ; puis remesure du parent installé au commit du lot 3 (Design Notes du lot 1), pour que la barre de non-oubli redevienne comparable.
   evidence: livrable 3 découpé en trois lots par le propriétaire le 2026-11-11 ; les totaux changés rendent « non comparable » tant que le parent n'est pas remesuré.
+  status: ticket, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
   resolution: Barres construites par le lot 3 (`plan-5-53-3-lot-3.md`) : `epic11_reel` 28 + F03 + 20 = 49 (14 plans, 3 questions, 3 refus neufs ; seuil 47/49), `style_reel` 10 + 32 = 42 (25 plans, 3 questions, 4 refus neufs ; seuil 37/42). Entrée laissée ouverte jusqu'à la remesure du parent, écrite et non jouée : `~/cassini-entrainement/mesures-5-53-3.sh REV`, à lancer sur la révision où les lots 1 à 3 sont réunis, GPU libre.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-4-formulations-terrain.md`
   summary: Gisement compté dans le quadrillage Lambert-93 (`north` grid sur un système projeté autre que l'UTM), usage courant des géomètres.
   evidence: décision D2 du 2026-11-11 ; le gisement du noyau est UTM seul, la tournure « gisement Lambert » est évitée au générateur en attendant.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, décision D2 du plan 5.53 livrable 4 : tournure évitée au générateur ; non revérifié le 2026-11-29.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-4-formulations-terrain.md`
   summary: Déclinaison magnétique ou convergence des méridiens demandée en un seul point, sans second point.
   evidence: décision D3 du 2026-11-11 ; `geo.distance_azimuth` les rend mais exige deux points, aucune commande ne prend un point seul.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, décision D3 du plan 5.53 livrable 4 : aucune commande ne prend un point seul ; non revérifié le 2026-11-29.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-4-formulations-terrain.md`
   summary: Paramètre `north` (magnétique, quadrillage) sur `geo.bearing_intersection`, pour un recoupement de visées prises à la boussole.
   evidence: décision D4 du 2026-11-11 ; l'intersection ne connaît que le nord vrai, la tournure « à la boussole » est évitée au générateur.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, décision D4 du plan 5.53 livrable 4 : tournure évitée au générateur ; non revérifié le 2026-11-29.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-53-4-formulations-terrain.md`
   summary: Relèvement inverse : retrouver sa propre position à partir de visées prises vers deux repères connus.
   evidence: décision D5 du 2026-11-11 ; il faudrait le contre-azimut corrigé de la convergence, que le modèle ne doit pas calculer lui-même ; tournure évitée au générateur.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, décision D5 du plan 5.53 livrable 4 : tournure évitée au générateur ; non revérifié le 2026-11-29.
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-grammaire-des-parametres-tiree-des-schemas-du-registre-texte-plan.md`
   summary: Test fragile `an_autonomous_call_while_another_session_holds_the_lock_is_read_only` (cli/tests/mcp.rs) : l'appel qui suit la libération du verrou peut encore voir le journal tenu sous forte charge.
   evidence: un échec le 2026-11-11 pendant la fusion du modèle et une autre recette ; vert 3/3 seul et à la relance.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : le test existe encore sous ce nom (`cli/tests/mcp.rs:638`) ; risque d'instabilité sous forte charge, non revérifié depuis.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-grammaire-des-parametres-tiree-des-schemas-du-registre-texte-plan.md`
   summary: Vérifier en CI que llama.cpp accepte la grammaire des paramètres (aujourd'hui seul l'essai ignoré `grammaire_reel` le fait).
   evidence: relecture verification-gap du 2026-11-11 ; il faut un petit vocabulaire GGUF au dépôt ou en cache de CI.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : seul l'essai ignoré `grammaire_reel_llama_cpp_reads_the_registry_grammar` (`ai/src/plan.rs:2394`) prouve la grammaire ; aucun workflow de `.github/workflows/` ne l'appelle. Ticket à proposer (non créé) : « Vérifier en CI que llama.cpp accepte la grammaire des paramètres » (petit GGUF de vocabulaire au dépôt ou en cache).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-ajustement-continu-l-entrainement-repart-de-l-adaptateur-du-plan.md`
   summary: 5.54 lot 2 (after lot 1) — contenu du jeu de la première séance continue : familles neuves `page_size` avec échelle, courbure, N/E inversé, `data.transform_point` vers 4326 avant `geo.*`/`coord.convert` ; renforcement des refus de fonctions absentes, des options non par défaut et du champ de vision cumulé ; sans recopier de phrase de barre (`recouvrement.rs`).
@@ -1121,6 +1181,8 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-garde-fou-une-valeur-ou-un-champ-absent-de-l-inventaire-donn-plan.md`
   summary: Tester l'interaction du garde-fou des attributs (5.57) avec la redemande élargie de 5.48 (un premier plan changé en question ne déclenche plus l'élargissement).
   evidence: `reduced_with_fields` ne s'applique qu'à un `Plan::Calls` ; risque jugé faible (couches réduites non contrôlées), aucun test.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-export-et-demo/story-pdf-de-resultat-lisible-cadre-sur-le-resultat-resultat-mis-e-plan.md`
   summary: Légende des MNT de l'utilisateur dans le PDF : avec `focus` (export d'un plan), l'intitulé de bande « Band 1 (Gray) » est ôté et la rampe reste ; hors plan, ou d'un plan sans couche produite, le MNT garde la légende par défaut de QGIS. À trancher : la même lecture pour tout export, ou un style de MNT dicté par le noyau.
@@ -1179,24 +1241,36 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-recette-realiste-projet-bd-topo-74-plui-mnt-20-phrases-a-pla-plan.md`
   summary: Recette du gros projet à 14/20 (CPU et GPU), sous la barre de 16 : décider de la suite (corriger les phrases GA06, GA09, GA13, ré-entraîner, ou changement de cap).
   evidence: six ratés identiques sur les deux mesures du 2026-11-13 ; GA13 est un défaut de la phrase (`terrain.viewshed_too_large`), même corrigé le score reste à 15/20 ; durée de la première composition 90,3 s (CPU) et 39,9 s (GPU) au-delà des cibles.
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Résolu par le cycle 5.58 : trois familles tirées des ratés (`8caf85d`), puis la recette v3 à 18/20 sur CPU et GPU (`79aaf15`), décision consignée dans les notes de l'entrée 59 de `epic-agent-et-mcp/tickets.toml`.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-recette-realiste-projet-bd-topo-74-plui-mnt-20-phrases-a-pla-plan.md`
   summary: Vérifier dans le GeoPackage BD TOPO les valeurs attendues de GA06 (`type_de_route = Départementale`) et GA09 (`nature = Gare voyageurs et fret`).
   evidence: l'inventaire de test ne liste que 11 valeurs par champ ; ces deux valeurs viennent du schéma, pas des données, et ces deux phrases font partie des six ratés.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-57b-garde-fou-champ-absent-vue-triee.md`
   summary: Écrire un test d'intégration `cli` qui prouve que `ModelComposer` passe `view.cut_layers` au garde-fou.
   evidence: aucun test ne l'exerce ; un `None` passé par erreur laisserait la suite verte (relecture 5.57b). Prouvé à la main par la recette réelle du 2026-11-13.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `cli/src/lib.rs:373` passe `Some(&view.cut_layers)` au garde-fou, mais aucun test de `cli/tests/` ne mentionne `cut_layers`. Ticket à proposer (non créé) : « Test d'intégration `cli` : `ModelComposer` passe `view.cut_layers` au garde-fou ».
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-58-familles-bdtopo-jumeaux-valeurs-couche-principale.md`
   summary: Le propriétaire revoit le seuil du rappel stratifié (20 % abaissé à 18 % de gros projets sur 1 500) ou `RECALL_FLOOR`, que les trois familles de 5.58 ont rendu plus serrés.
   evidence: 76 familles x plancher de 15 = 1 140 exemples sur 1 500 ; alourdir `gros_projet` n'aide presque pas (160 -> 289, 172 -> 292). Décision prise en party pendant la nuit du 2026-11-13 au 2026-11-14, à confirmer.
+  status: close, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Décidé le 2026-11-14 : `DEFAULT_COUNT` reste à 8 600 et le seuil du rappel stratifié reste à 18 % (notes de l'entrée 59, `epic-agent-et-mcp/tickets.toml`).
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-58-familles-bdtopo-jumeaux-valeurs-couche-principale.md`
   summary: Après la prochaine nuit, vérifier que le modèle ne retient pas « toujours le nom le plus court » (contraste entre `jumeaux_bdtopo` et `couche_principale`), avec la v2 et des phrases neuves (v3).
   evidence: les deux familles enseignent des conduites opposées sur des noms de couches voisins ; aucun exemple ne les oppose, et seule une mesure sur le modèle entraîné le dira.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code).
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/plan-5-58-familles-bdtopo-jumeaux-valeurs-couche-principale.md`
   summary: Lire `qgis_shapes` et `focus_ids` pour savoir si la couche jumelle marquée « leurre » dans `couche_principale` perd sa géométrie dans les exemples.
   evidence: la relecture 5.58 le soupçonne sans l'avoir confirmé ; si c'est le cas, le modèle verrait un signe qui n'existe pas avec de vraies jumelles.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, non revérifié le 2026-11-29 (aucune preuve de résolution cherchée dans le code). Indice : `mark_decoy` existe (`training/src/families.rs:12313`) ; la perte de géométrie n'a pas été vérifiée.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-export-et-demo/story-refactor-sweep-plan.md`
   summary: Précision sur l'entrée de 7.9 « sorties des plans précédents sous leur nom technique » : le correctif f5bd91c (2026-11-13) la traite pour une session enchaînée normale ; il ne reste que le cas d'une session rouverte en milieu de plan (`Session.plan_start` à `None`, `core/src/journal/mod.rs`), où aucun `focus` n'est calculé.
   evidence: tri du ticket 7 (2026-11-15) ; aucun constat reporté de l'epic ne vise le code de la sonde de démo : ils touchent le noyau, l'extension, une décision du propriétaire (légende des MNT) ou l'absence de QGIS en CI, et restent consignés ici.
@@ -1363,6 +1437,8 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-grammaire-limitee-aux-commandes-connues-du-modele-plan.md`
   summary: Le préchauffage du modèle se fait sur le modèle par défaut (`choose(None)`), alors que la requête peut en choisir un autre dont la déclaration connaît d'autres commandes ajoutées.
   evidence: `ModelComposer::warm` dans `cli/src/lib.rs` (conception d'avant 5.52) ; l'effet est un cache de tête de prompt perdu, pas une réponse fausse.
+  status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
+  resolution: Reporté, toujours ouvert : `warmup` et `warm_inventory` choisissent encore `self.choose(None)` (`cli/src/lib.rs:386`, l. 400) ; l'effet reste un cache de tête de prompt perdu, pas une réponse fausse.
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-publication/story-refactor-sweep-plan.md`
   summary: REPORTÉ (refactor sweep 13, sans correction) : message « à jour » affiché avant les pages de l'installeur ; champ de schéma du manifeste ; lecture du journal `/LOG=` pour la cause d'un refus ; détection de binaire de l'archive d'extension (zip imbriqué).
   evidence: constats moyens ou de faible valeur de l'epic 7, listés dans le plan ; aucun ne change le format du manifeste ni l'installeur Windows.

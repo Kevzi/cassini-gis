@@ -946,6 +946,61 @@ notes = [
 ]
 
 [[entry]]
+id = "53b"
+type = "story"
+title = "Barre de non-oubli : un candidat tient chaque barre de son parent"
+description = "Livrable ou seance du ticket 53, construit avec son propre plan (plan-5-53-2-barre-de-non-oubli.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [53]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "53c"
+type = "story"
+title = "plan_reel et question_reel portees a 40-50 phrases ecrites a la main, refus compris"
+description = "Livrable ou seance du ticket 53, construit avec son propre plan (plan-5-53-3-barres-elargies.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [53]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "53d"
+type = "story"
+title = "echelle_utm_reel et terrain_reel portees a 40-50 phrases ecrites a la main, refus compris"
+description = "Livrable ou seance du ticket 53, construit avec son propre plan (plan-5-53-3-lot-2.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [53]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "53e"
+type = "story"
+title = "epic11_reel et style_reel portees a 40-50 phrases ecrites a la main, puis remesure du parent"
+description = "Livrable ou seance du ticket 53, construit avec son propre plan (plan-5-53-3-lot-3.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [53]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "53f"
+type = "story"
+title = "Formulations de terrain en listes de synonymes du generateur"
+description = "Livrable ou seance du ticket 53, construit avec son propre plan (plan-5-53-4-formulations-terrain.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [53]
+hitl = false
+risk = "high"
+
+[[entry]]
 id = 54
 type = "story"
 title = "Ajustement continu : l'entrainement repart de l'adaptateur du modele installe"
@@ -959,6 +1014,39 @@ notes = [
   "Decision: 2026-11-11 — idee du proprietaire, tranchee en party et approuvee : rappel >= 40 %, taux / 4, 3 maillons puis recalage, meme base sinon chaine coupee.",
   "Controle hors des criteres : la barre de non-oubli de 53 juge chaque maillon avant installation.",
 ]
+
+[[entry]]
+id = "54b"
+type = "story"
+title = "5.54 lot 2 : familles du jeu de la premiere seance continue"
+description = "Livrable ou seance du ticket 54, construit avec son propre plan (plan-5-54-lot-2-familles.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [54]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "54c"
+type = "story"
+title = "5.54 seance 2 : refus moins reflexes, contraste ligne de vue/recoupement, rappel stratifie"
+description = "Livrable ou seance du ticket 54, construit avec son propre plan (plan-5-54-seance-2.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [54]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = "54d"
+type = "story"
+title = "5.54 seance 3 : plans d'urbanisme a 4 etapes, operateurs exacts, questions valeur absente et champ absent"
+description = "Livrable ou seance du ticket 54, construit avec son propre plan (plan-5-54-seance-3.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [54]
+hitl = false
+risk = "high"
 
 [[entry]]
 id = 55
@@ -1005,6 +1093,32 @@ notes = [
   "Decision: 2026-11-12 — le candidat 2 (ajuste-continu-5-54-2) est installe pour la video ; ce garde-fou couvre son defaut « valeur absente -> plan ».",
   "Open question: forme exacte de la question et place du controle (avant ou dans la validation existante) : a fixer par le plan, en citant les AD du contrat d'architecture.",
   "Controle hors des criteres : relecture thorough, risque high sur la composition des plans ; recette QGIS d'Annecy rejouee avec le modele installe.",
+]
+
+[[entry]]
+id = "57b"
+type = "story"
+title = "Garde-fou 5.57 : un champ absent d'une couche detaillee de la vue triee donne une question"
+description = "Livrable ou seance du ticket 57, construit avec son propre plan (plan-5-57b-garde-fou-champ-absent-vue-triee.md, status built) ; entree creee le 2026-11-29 (action A3 de la retro de l'epic) parce que l'outil de suivi n'admet qu'un plan par ticket. Rien n'est re-decide : le contenu est celui du plan."
+verify = "Voir la section Verification du plan."
+covers = ["CAP-4"]
+after = [57]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 58
+type = "story"
+title = "Trois familles d'entrainement tirees des rates de la recette 5.50 : jumeaux BD TOPO, couche trouvee par une valeur, couche principale"
+description = "Sur le projet reel de 63 couches, le modele installe rate quatre familles de demandes de la recette 5.50 : il compose un plan au lieu de poser la question entre deux tables jumelles de la BD TOPO, il declare une couche absente alors qu'elle ne se trouve que par une valeur de champ, et il prend une couche au nom contenu dans celui d'une autre. Trois familles generiques du generateur (paires de tables jumelles, couche designee par une valeur, couche principale) y repondent, sans reprendre une phrase de la recette ; la recette v3 du gros projet entre dans la garde de recouvrement. Aucun entrainement ni installation dans ce ticket."
+verify = "Le generateur produit les trois familles, chacune avec son test ; le garde de recouvrement (training/tests/recouvrement.rs) reste vert avec la recette v3 ; aucune phrase de la recette 5.50 n'est reprise dans un jeu d'entrainement."
+covers = ["CAP-4"]
+after = []
+hitl = false
+risk = "high"
+notes = [
+  "Entree creee le 2026-11-29 (action A3 de la retro de l'epic) : le plan plan-5-58-familles-bdtopo-jumeaux-valeurs-couche-principale.md (status built) et les commits 8caf85d, 79aaf15, ead7cd0, 3cabf06 existaient sans entree ; l'etat suit le plan, rien n'est re-decide.",
+  "Le cycle d'entrainement 5.58 (ajuste-5-58 puis ajuste-continu-5-58-1, installe le 2026-11-14) est consigne dans docs/entrainement-du-modele.md et dans la note de 5.59, pas ici.",
 ]
 
 [[entry]]
@@ -1072,4 +1186,18 @@ refine = true
 notes = [
   "Decision: 2026-11-16 — propose par 5.60, retenu par le proprietaire ; le refus du garde-fou ne change pas, seul le message.",
   "Severite: P3 — message trompeur, refus correct.",
+]
+
+[[entry]]
+id = 63
+type = "story"
+title = "Refactor sweep 2 : serve.rs, agent_inventory, panel.py, doc d'entrainement"
+description = "Second menage de l'epic, pour les tickets 5.33 a 5.62 qu'aucun balayage ne couvre : core/src/serve.rs (passe de 1 416 a 5 038 lignes depuis la retro de l'epic 9), agent_inventory, qgis-plugin panel.py, et docs/entrainement-du-modele.md (3 476 lignes, journal des nuits devenu document de reference : rangement ou journal d'archive). Le perimetre est fixe au demarrage d'apres les plans et les constats de la retro (F1, F2, F11)."
+verify = "cargo test, clippy et fmt propres, la recette Python de l'extension verte ; serve.rs, agent_inventory et panel.py sont decoupes ou leur taille justifiee dans le plan ; l'etat courant du modele installe se lit en tete de docs/entrainement-du-modele.md, le journal des nuits etant range a part ; les constats reportes sont traites ou re-reportes avec leur raison."
+covers = []
+after = [33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62]
+hitl = false
+risk = "medium"
+notes = [
+  "Creee le 2026-11-29 (action A2 de la retro de l'epic agent-et-mcp, constats F1, F2, F11) : ne se construit qu'une fois 5.33 a 5.62 construits (CLAUDE.md §8, retro de l'epic 9 A1).",
 ]
