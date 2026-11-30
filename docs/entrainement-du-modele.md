@@ -9,10 +9,12 @@ document).
 
 ## État courant du modèle installé
 
-Relevé à la source le 2026-11-30 (fichier installé, rapport d'entraînement, manifeste de
-l'installeur), pas de mémoire.
+Relevé le 2026-11-30 sur le fichier installé, le rapport d'entraînement de
+`~/cassini-modeles/base-24-1` et le manifeste de l'installeur. Les deux premiers sont hors
+dépôt, donc non vérifiables ici ; les chiffres de reculs et d'apports et le motif de
+installation viennent des notes du propriétaire (2026-11-25 à 2026-11-27), non versionnées.
 
-- **Installé** : `base-24-1`, dans `%LOCALAPPDATA%\Cassiniin\models`, sous le nom
+- **Installé** : `base-24-1`, dans `%LOCALAPPDATA%\Cassini\bin\models`, sous le nom
   `cassini-composition-4b-Q4_K_M.gguf` (2 654,5 Mo, SHA-256 `f036c42b…5698`, vérifié
   identique à `~/cassini-modeles/base-24-1`), invite `short`. Installé le 2026-11-27 sur
   décision du propriétaire, malgré le refus du juge de non-oubli (mode base).
@@ -1389,7 +1391,7 @@ La commande, sans intervention :
 
 Pour corriger quelques familles sans tout ré-entraîner, `--depuis <dossier> --familles a,b`
 repart de l'adaptateur d'un entraînement précédent au lieu de la base nue : voir « Ajustement
-continu » plus bas (règle des trois maillons, juge `non_oubli.py`).
+continu » du [journal des séances](entrainement-du-modele-journal.md) (règle des trois maillons, juge `non_oubli.py`).
 
 Dépendances épinglées par `training/entrainement/uv.lock` (Python 3.12) : torch (BSD-3),
 transformers, peft, accelerate, huggingface-hub (Apache-2.0), bitsandbytes (MIT),

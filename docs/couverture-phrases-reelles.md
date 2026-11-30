@@ -68,7 +68,7 @@ Les quatre premiers cas (S15, S23, PL23, PL08) suffisent à remonter à 44/48 s'
 
 ## Mesure après ré-entraînement (ticket 17)
 
-**État : à faire après la nuit, modèle `base-17-1` (voir `docs/entrainement-du-modele.md`, « Ré-entraînement de 10.17 »).** Barres du ticket : couverte et bien rendue par l'agent au moins 31/44 (70 %), `plan_reel` au moins 44/48. Commandes, dans cet ordre (le chiffre de la première alimente la seconde) :
+**État : à faire après la nuit, modèle `base-17-1` (voir `docs/entrainement-du-modele-journal.md`, « Ré-entraînement de 10.17 »).** Barres du ticket : couverte et bien rendue par l'agent au moins 31/44 (70 %), `plan_reel` au moins 44/48. Commandes, dans cet ordre (le chiffre de la première alimente la seconde) :
 
 ```powershell
 # le fichier .modele.json du dossier, pas le .gguf (sinon long prompt : PromptTooLong)

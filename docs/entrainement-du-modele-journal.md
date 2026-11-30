@@ -69,7 +69,7 @@ et deux séances. Un parent qui en a déjà trois est refusé : **recalage**, c'
 entraînement de zéro sur le jeu complet (8 600 exemples), qui intègre les familles corrigées et
 redevient le maillon 1. Chaque séance dérive un peu ; le recalage borne la dérive.
 
-**Le juge** de chaque maillon est la barre de non-oubli (plus haut) : `non_oubli.py`, contre les
+**Le juge** de chaque maillon est la barre de non-oubli (`entrainement-du-modele.md`, « Barre de non-oubli ») : `non_oubli.py`, contre les
 relevés de référence du modèle installé (`~/cassini-entrainement/reference-non-oubli/` : essais
 GPU, recettes d'Annecy et du gros projet). Le script de nuit
 `~/cassini-entrainement/nuit-5-54.sh <familles>` (hors dépôt) enchaîne les gardes du GPU, une
@@ -96,7 +96,7 @@ propriétaire.
 ## Familles de la première séance continue (5.54, lot 2, 2026-11-11)
 
 Le contenu du jeu ciblé de la première séance : les leçons de la remesure (« Seuils au niveau du
-modèle installé », plus haut) deviennent des familles, et les cinq familles refusées au jeu ciblé
+modèle installé » de `entrainement-du-modele.md`) deviennent des familles, et les cinq familles refusées au jeu ciblé
 sont réparées.
 
 **Réparations.** Chaque famille de `FOCUS_EXCLUDED`, tirée seule à la graine 3 jusqu'à 1 800
@@ -113,7 +113,7 @@ des familles futures. Avec la recette v3 du gros projet (5.58), `redemande` y es
 tournure de `conversion_coordonnees` (« Convertis le point … en coordonnées UTM », emballée par un
 gros projet) : elle devient « Convertis-moi ».
 
-**Familles neuves ou renforcées** (table des familles, plus haut), une par leçon, chacune avec son
+**Familles neuves ou renforcées** (table des familles de `entrainement-du-modele.md`), une par leçon, chacune avec son
 test :
 
 | Leçon de la remesure | Famille | Test |

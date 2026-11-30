@@ -86,8 +86,6 @@ BANNERS = {
 HOME_BANNERS = ("not_found",)  # bandeaux qui portent le bouton de la page d'accueil
 
 
-
-
 class CassiniPanel(QWidget):
     """Colonne unique : en-tête, bandeau, saisie, résultat, journal, mode expert."""
 

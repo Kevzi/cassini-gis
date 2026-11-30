@@ -1852,7 +1852,8 @@ mod tests {
     #[test]
     fn the_session_command_of_the_doc_names_the_first_session_families() {
         // La commande de la séance, recopiée dans la doc, nomme exactement `FIRST_SESSION_FAMILIES`.
-        let doc = include_str!("../../docs/entrainement-du-modele.md").replace("\r\n", "\n");
+        let doc =
+            include_str!("../../docs/entrainement-du-modele-journal.md").replace("\r\n", "\n");
         let line = format!("nuit-5-54.sh {}", FIRST_SESSION_FAMILIES.join(","));
         assert!(doc.contains(&format!("{line}\n")), "{line}");
     }
@@ -1885,7 +1886,8 @@ mod tests {
 
     #[test]
     fn the_session_command_of_the_doc_names_the_second_session_families() {
-        let doc = include_str!("../../docs/entrainement-du-modele.md").replace("\r\n", "\n");
+        let doc =
+            include_str!("../../docs/entrainement-du-modele-journal.md").replace("\r\n", "\n");
         let line = format!("nuit-5-54.sh {}", SECOND_SESSION_FAMILIES.join(","));
         assert!(doc.contains(&format!("{line}\n")), "{line}");
     }
@@ -1941,7 +1943,8 @@ mod tests {
 
     #[test]
     fn the_session_command_of_the_doc_names_the_third_session_families() {
-        let doc = include_str!("../../docs/entrainement-du-modele.md").replace("\r\n", "\n");
+        let doc =
+            include_str!("../../docs/entrainement-du-modele-journal.md").replace("\r\n", "\n");
         let line = format!("nuit-5-54.sh {}", THIRD_SESSION_FAMILIES.join(","));
         assert!(doc.contains(&format!("{line}\n")), "{line}");
     }
