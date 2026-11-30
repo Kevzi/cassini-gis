@@ -581,7 +581,7 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
   summary: Une seconde fenêtre QGIS en lecture seule montre le bandeau `refused` avec le bouton « Choisir le noyau », qui ne sert à rien, et sans « Relancer » une fois la première fenêtre fermée.
   evidence: `panel.py:126` (`"refused": ("refused", "choose")`) ; avant 5.32 la lecture seule tombait déjà sur ce bandeau ; depuis 5.32 le message du noyau y est affiché, mais l'action reste celle d'un refus de version (relecture `thorough` de 5.32, passe 3).
   status: report, 2026-11-29, triage A6 de la rétro de l'epic (`epic-agent-et-mcp/epic-agent-et-mcp-retrospective.md`)
-  resolution: Reporté, toujours ouvert : `qgis-plugin/cassini_qgis/panel.py:183` mappe encore `"refused"` sur `("refused", "choose")` (commentaire « pas de Relancer »). Ticket à proposer (non créé) : « Une seconde fenêtre en lecture seule ne propose pas Choisir le noyau ».
+  resolution: Reporté, toujours ouvert : `qgis-plugin/cassini_qgis/panel.py:79` (ligne déplacée par le balayage 2, ticket 63, qui est un refactor pur et ne change aucun comportement) mappe encore `"refused"` sur `("refused", "choose")` (commentaire « pas de Relancer »). Ticket à proposer (non créé) : « Une seconde fenêtre en lecture seule ne propose pas Choisir le noyau ».
 
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-suite-de-bout-en-bout-phrase-plan-valide-execution-rejeu-san-plan.md`
   summary: Deux rejeux de suite dans la même session QGIS, sans rouvrir le projet : le second rend `replay.diverged` à l'étape 1, alors que le journal est bon.
@@ -1442,3 +1442,7 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-publication/story-refactor-sweep-plan.md`
   summary: REPORTÉ (refactor sweep 13, sans correction) : message « à jour » affiché avant les pages de l'installeur ; champ de schéma du manifeste ; lecture du journal `/LOG=` pour la cause d'un refus ; détection de binaire de l'archive d'extension (zip imbriqué).
   evidence: constats moyens ou de faible valeur de l'epic 7, listés dans le plan ; aucun ne change le format du manifeste ni l'installeur Windows.
+- source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-refactor-sweep-2-serve-rs-agent-inventory-panel-py-doc-d-ent-plan.md`
+  summary: REPORTÉ (refactor sweep 2, ticket 63) : tailles justifiées, découpes remises à plus tard.
+  evidence: `core/src/serve.rs` garde 1 194 lignes de production (`Channel`, annulation, `State` et `Link` partagés : une découpe obligerait à élargir la visibilité) ; `qgis-plugin/cassini_qgis/panel.py` garde 2 122 lignes, dont `CassiniPanel` en une seule classe (les widgets sont dans `widgets.py`, `_build` est coupé en sous-méthodes `_build_*`) ; la découpe en mixins ou en fonctions de rendu demande QGIS en recette automatique, qui n'existe pas.
+  resolution: Reporté. La sonde QGIS du panneau (`probe_program_trust.py`, `probe_demo.py`) reste à passer par le propriétaire après déploiement de l'extension.
