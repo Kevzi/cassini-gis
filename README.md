@@ -480,7 +480,7 @@ flowchart TB
   catalogue de Cassini et quantifié en GGUF, est chargé par llama.cpp lié en
   bibliothèque — jamais un serveur HTTP. Il est ré-entraîné par lots quand le
   catalogue grandit, et n'est installé que s'il tient des barres fixes sur des phrases
-  qu'il n'a jamais vues ([la chaîne d'entraînement](docs/entrainement-du-modele.md)).
+  qu'il n'a jamais vues ([la chaîne d'entraînement](docs/entrainement-du-modele.md), avec son [journal des séances](docs/entrainement-du-modele-journal.md)).
 - **Une grammaire tirée du catalogue.** Le modèle ne peut écrire que des plans
   conformes au schéma de chaque commande : champs connus, bons types, valeurs
   permises, questions et refus de 240 caractères au plus. La vérification du noyau

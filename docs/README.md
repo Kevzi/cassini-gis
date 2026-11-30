@@ -33,9 +33,13 @@
   (`Registry::with_added`, `cassini::run_program`), refus au démarrage, annonce, recette
   paramétrée et exigence AD-1 pour l'intégrateur.
 
-- `entrainement-du-modele.md` — le jeu d'exemples d'entraînement engendré depuis le
+- `entrainement-du-modele.md` — l'état courant du modèle installé, le jeu d'exemples d'entraînement engendré depuis le
   registre (commande de génération, familles, règle du jeu tenu à l'écart) et le score
   de référence de Qwen3.5-9B sur ce jeu.
+
+- `entrainement-du-modele-journal.md` — le journal des séances continues et des nuits
+  d'expérience (tickets 5.54 à 10.17), rangé à part ; l'état courant du modèle installé
+  est en tête de `entrainement-du-modele.md`.
 
 - `comparaison-terrain-qgis.md` — pente, exposition, ombrage, ligne de vue et champ
   de vision du noyau comparés à QGIS et GRASS sur un vrai MNT : écarts, temps et
