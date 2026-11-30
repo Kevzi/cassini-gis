@@ -104,7 +104,7 @@ Proposés, non appliqués.
 |---|---|---|---|
 | A1 | Trancher la confiance envers un journal venu d'ailleurs (F15) et poser une borne de ligne sur `serve` (F16) avant toute diffusion de projets avec journal | F15, F16 | Propriétaire, puis ticket |
 | A2 | Réconcilier la spec : énoncé de R4 contre `--project` facultatif, forme unique de référence entre étapes, règle 9 de la documentation | F21, F22 | Propriétaire, `bmad-architecture` |
-| A3 | Relecture `thorough` de rattrapage sur 2.11 | N1 | Dev (avec A5 de la rétro agent-et-mcp) |
+| A3 | Relecture `thorough` de rattrapage sur 2.11 : **faite le 2026-11-30**, voir « Rattrapage de 2.11 ». Reste à décider les correctifs C1 et C2 | N1 | Fait ; correctifs : Dev |
 | A4 | Prochain balayage : mutualiser le projet de test et `canonical` de test, `ErrorReport` unique, découper `journal/mod.rs` (2 369) et `registry.rs` (1 248), sortir `error` du cycle | F7–F10, N5 | Dev |
 | A5 | Confirmer le champ de sortie élargi du programme officiel et les reports de 2.13 | N2, N3 | Propriétaire |
 | A6 | Passer les 14 tickets de `built` à `done` quand A1 et A3 seront tranchés ou reportés explicitement | — | Propriétaire, `bmad-ticket` |
@@ -120,6 +120,24 @@ Proposés, non appliqués.
 5. Journal lisible à côté du projet : **tenu**.
 
 Points ouverts nommés : A1 (confiance au journal reçu, borne de ligne), A2 (spec), A3 (relecture de 2.11), A4 et les reports F12–F14, F18, F19, F23. Aucun ne remet en cause R1 à R5, la licence ni la séparation civil/défense du noyau (non rouvert ici : aucune dépendance ajoutée par cet epic hors `schemars`, `inventory`, `sha2`, licences données).
+
+## Rattrapage de 2.11 (relecture thorough, 2026-11-30)
+
+Trois lentilles (adversariale, cas limites, trous de vérification) sur le diff de `efa2979` (`efa2979~1..efa2979`, 8 fichiers, 1 081 lignes ajoutées), puis relecture par moi des signalements les plus graves dans le code à `HEAD`. Les rapports de lentilles sont des signalements non vérifiés ; seuls ceux marqués « confirmé » ont été relus dans le code.
+
+| # | Constat | État | Source |
+|---|---|---|---|
+| C1 | **Attente sans borne** : tant qu'aucune annulation n'est en cours, l'attente de la réponse à l'ordre est un `rx.recv()` sans délai. Une réponse mal formée portant l'id de l'ordre (par exemple `error` non objet, ou ni `result` ni `error`) n'est pas soldée par `classify` : le noyau lui répond par une erreur et continue d'attendre. Une extension gelée ou qui répond mal bloque la session jusqu'à la fermeture de l'entrée ; `session.busy` refuse tout le reste. | **confirmé** | `serve.rs:774`, `serve.rs:824-829`, `classify` `:464-509` |
+| C2 | **Code d'erreur de l'extension recopié sans contrôle** : `data.code` devient le code de l'étape et s'écrit au journal. Une extension peut produire `registry.cancelled` ou `session.busy`, ou un code vide ou énorme. | **confirmé** | `serve.rs:728-742` |
+| C3 | `request.cancel` ignore l'échec d'écriture de l'annulation : l'état « annulation en cours » est armé et le client reçoit `{"cancelled": true}` alors que l'extension n'a rien reçu. | **confirmé**, low | `serve.rs:691-695` |
+| C4 | Sortie cassée alors que l'entrée reste ouverte : `thread::scope` attend le fil de lecture. Déjà rejeté en 2.11 (l'extension ferme les deux tubes). | **confirmé**, low, accepté | `serve.rs:341-343` |
+| C5 | Trous de vérification : `CANCEL_GRACE` (5 s) n'est affirmée par aucun test (seuls des délais choisis par le test) ; « refusé avant écriture au journal » (F4) n'est testé que sur un journal vide, pas sur un journal déjà ouvert. | lu par la lentille, non relu | `serve/tests.rs:390-401`, `:1279-1302` |
+| C6 | Non vérifiés, plausibles : étape annulée référencée par une étape suivante au rejeu ; nettoyage des sorties fait avant l'écriture de la ligne `cancelled` (échec d'écriture = fichiers perdus, numéro d'étape réutilisé) ; l'issue « annulée » masque une erreur réelle de l'extension arrivée après l'annulation et ne dit pas si l'effet a eu lieu ; EOF pendant un ordre donne une sortie en échec ; ids d'ordre `core-N` repartent à 0 à chaque session. | à rouvrir avant d'en faire un ticket | rapports adversarial et cas limites |
+| C7 | Déjà corrigés depuis : méthode connue refusée en « méthode inconnue » pendant un ordre (désormais `refused_while_held`) ; fichiers compagnons d'un Shapefile annulé (`output_family`, `journal/mod.rs` ~1004). | corrigé | `serve.rs:721` |
+
+Ce qui est bien tenu, par tests lus : étape annulée sans `result` ni `error` (`tests.rs:1236`), rejeu qui saute l'étape annulée (`:1372`), entrée fermée pendant un ordre avec verrou libéré (`:1348`).
+
+**Verdict sur 2.11** : le ticket reste `built`, les critères du plan sont tenus. Deux correctifs proposés, C1 (délai d'ordre ou règlement d'une réponse mal formée) et C2 (motif et préfixes réservés pour le code de l'extension), plus un test de la grâce de 5 s et du refus sur journal ouvert. C3 est un petit correctif. Rien n'a été modifié dans le code.
 
 ## Open questions
 
