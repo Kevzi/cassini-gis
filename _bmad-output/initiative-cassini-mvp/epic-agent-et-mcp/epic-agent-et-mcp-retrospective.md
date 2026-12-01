@@ -135,7 +135,7 @@ Décision humaine : aucune pour l'instant ; le propriétaire peut l'emporter sur
 | A1 découper `families.rs` | Faite : dix-sept modules par thème et dix modules de tests | commit `e2caf98`, `training/src/families/` |
 | A2 second ticket de ménage | Fait : 5.63 « Refactor sweep 2 », encore `built` | `tickets.toml` |
 | A3 plans orphelins | Faite : `tickets.py status` ne signale plus aucun plan orphelin pour cet epic | `status epic-agent-et-mcp` |
-| A4 recette du gros projet avec le modèle installé | **Ouverte** : 5.50 reste `built` | — |
+| A4 recette du gros projet avec le modèle installé | **Faite le 2026-12-01** : 17/20 sur la v4 avec `base-24-1`, barre tenue, `prompt_too_long` 0, 5.50 à `done` | `docs/entrainement-du-modele.md`, « Mesure du 2026-12-01 » |
 | A5 relecture `thorough` de rattrapage de 5.43, 5.51 et 5.60 | **Ouverte** : ces trois tickets restent `built` | — |
 | A6 tri des entrées de `deferred-work.md` sans statut | **Ouverte** | `deferred-work.md` |
 | A7 `/training` dans CLAUDE.md §9 | Faite | `CLAUDE.md` §9 |

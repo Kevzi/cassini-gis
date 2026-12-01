@@ -816,6 +816,9 @@ avant de les citer. Les scores ne dépendent pas de la charge. Ce que la v2 mont
 - GA08 (voies ferrées) et GA09 (gares) restent ratées : question entre couches proches non posée,
   couche de gares non trouvée par la valeur.
 
+**Mesure du 2026-12-01 (recette v4, modèle installé `base-24-1`)** : noyau du build local `C:\ct-5-57g` reconstruit le jour même (après les découpages de `journal` et `registry`), GPU, QGIS 3.44.15, `projet-gros-annecy.qgz`, `gros-annecy-v4.json`. **Score 17/20, barre de 16 tenue**, ratés HN03, HN08 et HN10 (trois questions posées sur une phrase claire). `prompt_too_long : 0`. Première composition 37,7 s (inventaire de QGIS compris), médiane 4,3 s, maximale 37,7 s. Rejeu après réouverture : 18 étapes, identique. Le rejeu « en session », indicatif, diverge à l'étape 1 parce que le projet contient encore une couche `terrain_slope` laissée par une exécution précédente : comportement attendu, pas un défaut du rejeu. Sortie brute hors dépôt.
+
+
 ### Trois familles tirées de la recette 5.50 (5.58, 2026-11-13)
 
 Quatre phrases de la recette du gros projet restent ratées (GA05 à GA09, hors GA06, champ inventé

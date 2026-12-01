@@ -3,7 +3,7 @@ title: "Recette réaliste : projet BD TOPO 74 + PLUi + MNT, 20 phrases à plan a
 type: 'feature'
 ticket: '50'
 created: '2026-11-13'
-status: 'built'
+status: done
 baseline_revision: '6ad9f381fa0a26016e47aaa0173e42d760753074'
 route: 'full'
 route_source: 'auto'
