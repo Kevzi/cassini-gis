@@ -106,7 +106,7 @@ Proposés, non appliqués.
 | A2 | **Fait le 2026-12-01.** F21 : la garantie de journal vaut pour toute exécution dans un projet, sans `--project` rien n'est écrit (CLAUDE.md §4). F22 : `step:k` seule forme écrite, `out:k.n` forme interne du journal (règle 9 de `docs/regle-de-redaction-des-commandes.md`) | F21, F22 | Fait |
 | A3 | Relecture `thorough` de rattrapage sur 2.11 : **faite le 2026-11-30**, voir « Rattrapage de 2.11 ». Reste à décider les correctifs C1 et C2 | N1 | Fait ; correctifs : Dev |
 | A4 | **Fait le 2026-12-01** (tickets 2.18 à 2.21) : F8 `ErrorReport::new`, F7 projet de test partagé dans `cli/tests/support`, F10 cycle `error` rompu, F9 `journal/mod.rs` 2 369 → 1 170 et `registry.rs` 1 248 → 861. Reste `Session` (~900 lignes) et `serve.rs` (~1 200) pour un prochain balayage | F7–F10, N5 | Fait |
-| A5 | Confirmer le champ de sortie élargi du programme officiel et les reports de 2.13 | N2, N3 | Propriétaire |
+| A5 | **Fait le 2026-12-01.** N3 confirmé : le champ de sortie élargi et `system.about` sont additifs, imposés par le critère d'annonce, figés pour 9.15 et 5.52. N2 accepté : limite assumée (dernière ligne modifiée non détectable) ; les trois reports de 2.13 sont déjà dans `deferred-work.md` | N2, N3 | Fait |
 | A6 | Passer les 14 tickets de `built` à `done` quand A1 et A3 seront tranchés ou reportés explicitement | — | Propriétaire, `bmad-ticket` |
 
 ## Acceptance verdict

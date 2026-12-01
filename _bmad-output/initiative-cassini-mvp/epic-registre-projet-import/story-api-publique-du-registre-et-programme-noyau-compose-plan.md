@@ -96,7 +96,7 @@ Passe 1 (thorough, 4 lentilles). Aucun intent_gap ni bad_plan ; 5 correctifs `pa
 | 10 | `[lib]` et `[[bin]]` de même nom (collision `cargo doc`) | low | rejeté | Rare, correctif = configuration en plus |
 | 11 | Journalisation vérifiée par `run` seulement, pas par serve/mcp ; `replies[1]` positionnel ; ménage des tests ; négatifs de recette sur params/required | low | rejeté | Journal commun à la session, risque négligeable |
 | 12 | `REGISTRY_API_VERSION` absente de about/hello | low | rejeté | Champs d'annonce figés par le plan |
-| 13 | Sortie du programme officiel élargie (3 champs) et fiche `system.about` modifiée | false | à signaler | Additif, imposé par le critère d'annonce ; à confirmer par le propriétaire |
+| 13 | Sortie du programme officiel élargie (3 champs) et fiche `system.about` modifiée | false | à signaler | Additif, imposé par le critère d'annonce ; confirmé le 2026-12-01 (A5 de la rétro) |
 | 14 | Diff incomplet (`recipe.rs`, `catalogue.rs` absents), artefacts du patch | false | rejeté | Limite de l'outil de relecture : déplacement pur, test vert |
 | 15 | Mise en garde sur `plan` / `serve_with_composer` avec commandes ajoutées | low | rejeté | Grammaire du modèle : ticket 5.52 |
 
