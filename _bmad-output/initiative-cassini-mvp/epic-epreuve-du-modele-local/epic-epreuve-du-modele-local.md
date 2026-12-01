@@ -6,6 +6,7 @@ covers: []
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Épreuve du modèle local sur registre factice

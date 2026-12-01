@@ -6,6 +6,7 @@ covers: [CAP-15, CAP-5, CAP-6]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Géométrie et terrain étendu, catalogue des commandes figé

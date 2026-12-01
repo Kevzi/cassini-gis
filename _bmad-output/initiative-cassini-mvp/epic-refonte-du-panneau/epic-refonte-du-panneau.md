@@ -6,6 +6,7 @@ covers: [CAP-13, CAP-4]
 after: []
 assignee: ""
 risk: medium
+status: done
 ---
 
 # Refonte du panneau : le fil de la demande

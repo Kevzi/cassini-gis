@@ -6,6 +6,7 @@ covers: [CAP-6, CAP-7]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Registre de commandes et journal rejouable

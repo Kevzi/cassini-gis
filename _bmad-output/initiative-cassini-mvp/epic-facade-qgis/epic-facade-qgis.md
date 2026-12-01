@@ -6,6 +6,7 @@ covers: [CAP-13, CAP-9, CAP-10, CAP-3, CAP-5]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Façade QGIS : extension, canal local, commandes exécutées par QGIS

@@ -6,6 +6,7 @@ covers: []
 after: []
 assignee: ""
 risk: medium
+status: done
 ---
 
 # Scénario de démo de bout en bout

@@ -6,6 +6,7 @@ covers: [CAP-4, CAP-8]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Agent en langage naturel et serveur MCP

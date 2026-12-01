@@ -6,6 +6,7 @@ covers: [CAP-11]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Analyse de terrain dans le noyau

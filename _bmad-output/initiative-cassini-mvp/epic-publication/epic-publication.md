@@ -6,6 +6,7 @@ covers: ["CAP-1", "CAP-4", "CAP-13", "CAP-14"]
 after: []
 assignee: ""
 risk: low
+status: in-progress
 ---
 
 # Publication : dépôt d'extensions QGIS, installeurs, vidéo

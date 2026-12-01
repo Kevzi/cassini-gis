@@ -6,6 +6,7 @@ covers: [CAP-1]
 after: []
 assignee: ""
 risk: medium
+status: done
 ---
 
 # Socle technique, verrou hors ligne et recette

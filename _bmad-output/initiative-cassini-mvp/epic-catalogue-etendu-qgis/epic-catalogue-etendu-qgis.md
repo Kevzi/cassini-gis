@@ -6,6 +6,7 @@ covers: [CAP-6, CAP-14]
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # Catalogue étendu par les algorithmes de traitement de QGIS

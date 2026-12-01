@@ -6,6 +6,7 @@ covers: [CAP-1, CAP-3, CAP-4, CAP-5, CAP-6, CAP-7, CAP-8, CAP-9, CAP-10, CAP-11,
 after: []
 assignee: ""
 risk: high
+status: done
 ---
 
 # L'interface en langage naturel d'un SIG, hors ligne
@@ -111,3 +112,8 @@ sorti en PDF — il traverse les epics 2, 9 et 5.
 - Waits on epic 8 because: la forme des descriptions de commandes, puis l'agent lui-même, dépendent du verdict de l'épreuve.
 - Waits on epic 2 because: toute commande ajoutée ensuite a besoin du contrat du registre.
 - Waits on epic 9 because: l'agent et la démo ont besoin du panneau et des commandes exécutées par QGIS.
+
+- Closure: 2026-12-01 — contrôle de clôture de l'initiative contre son Done when, sur preuves exécutées ce jour ou lues dans les rétros des dix epics (tous « accepté avec points ouverts »). (1) CAP-1, CAP-3 à CAP-11, CAP-13 et CAP-15 depuis QGIS, hors ligne : tenu, démo complète sur fixtures et sur le projet réel d'Annecy (`lancer_demo.ps1` OK, 0 connexion réseau, PDF regardé). (2) Phrase de démo et rejeu identique après réouverture : tenu (9 puis 10 étapes identiques). (3) Aucune GPL ni LGPL dans le noyau : tenu, `cargo deny check licenses` OK, recette verte, textes de licences livrés avec la release. (4) Noyau sans QGIS : tenu, 1 248 tests du noyau et de la CLI. (5) Aucune requête réseau en usage normal : tenu, relevés `netstat` de la sonde (0 connexion) et garde sur le binaire en recette. (6) Extension installable depuis le gestionnaire d'extensions et noyau empaqueté : tenu pour Windows et Linux (release v0.1.6 publiée) ; **la 0.4 de l'extension n'est pas encore sur le dépôt d'extensions QGIS** (la 0.1.4 y est ; la 0.1.6 attend le compte du propriétaire) ; macOS n'est pas empaqueté. (7) Aucune fonction militaire dans le dépôt public : tenu, aucun terme militaire dans le code public, séparation civil/défense respectée.
+- Decision: 2026-12-01 — le Done when n° 6 cite macOS, mais la spec a été amendée le 2026-11-12 (« macOS plus tard, quand un Mac est disponible ») : l'initiative est close sur Windows et Linux ; macOS reste hors de cette clôture.
+- Decision: 2026-12-01 — le propriétaire clôt l'initiative sachant que le ticket 7.14 (une personne extérieure installe et refait la démo par les deux portes) n'est pas fait : l'epic publication reste `in-progress` (verdict de rétro « rejeté » tant que 7.14 est ouvert) et 7.14 reste `planned`. Ce n'est pas du travail abandonné : il attend une personne extérieure. La soumission de l'extension 0.1.6 au dépôt d'extensions QGIS reste à faire par le propriétaire.
+- Reported: 2026-12-01 — suite hors de cette initiative : hydrologie et couverture radio (identifiants réservés au catalogue), application autonome (V2, code conservé sous `/app`), module défense (dépôt privé distinct, à reprendre après les retours de 7.14, décision du propriétaire du 2026-11-20).
