@@ -3,7 +3,7 @@ title: 'Surface des entités (analysis.area)'
 type: 'feature'
 ticket: '22'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '5f0bc2792e1328463c3a9a712234a8771625c2e2'
 route: 'full'
 route_source: 'auto'

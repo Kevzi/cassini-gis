@@ -3,7 +3,7 @@ title: 'Statistiques par catégorie et longueurs de lignes'
 type: 'feature'
 ticket: '11'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'db7f5b028af01bfe8105d2beb88ac56ce3f829a3'
 route: 'full'
 route_source: 'auto'

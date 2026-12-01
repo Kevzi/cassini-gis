@@ -3,7 +3,7 @@ title: 'Contrat de réseau unique et isochrones paramétrées'
 type: 'feature'
 ticket: '6'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'c34b0d161cab32e24a070ecb2f4f63c03889533d'
 route: 'full'
 route_source: 'auto'

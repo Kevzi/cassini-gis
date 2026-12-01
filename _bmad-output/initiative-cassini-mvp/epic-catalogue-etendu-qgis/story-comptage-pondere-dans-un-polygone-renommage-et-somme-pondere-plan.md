@@ -3,7 +3,7 @@ title: 'Comptage pondéré dans un polygone (analysis.count_points_in_polygon)'
 type: 'refactor'
 ticket: '2'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'a57e100fb0f7ef6d936fcb2573cbd2b4a0fe36d9'
 route: 'full'
 route_source: 'auto'

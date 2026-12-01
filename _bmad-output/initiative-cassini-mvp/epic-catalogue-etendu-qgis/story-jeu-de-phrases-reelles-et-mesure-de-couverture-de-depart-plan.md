@@ -3,7 +3,7 @@ title: 'Jeu de phrases réelles et mesure de couverture de départ'
 type: 'feature'
 ticket: '8'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: 'df2081217d1a0332707c8df9577df0bd6965d9c1'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Couches raster : ouverture et inventaire d''un MNT'
 type: 'feature'
 ticket: '20'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'a4fe3e91c48a0f9946855ae0f36be82c14ded32d'
 route: 'full'
 route_source: 'auto'

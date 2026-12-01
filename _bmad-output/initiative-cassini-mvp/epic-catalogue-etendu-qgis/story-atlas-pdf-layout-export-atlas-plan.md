@@ -3,7 +3,7 @@ title: 'Atlas PDF (layout.export_atlas)'
 type: 'feature'
 ticket: '15'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '5256ef8fab1b3ed15d85b26152a1dd3a3d422778'
 route: 'full'
 route_source: 'auto'

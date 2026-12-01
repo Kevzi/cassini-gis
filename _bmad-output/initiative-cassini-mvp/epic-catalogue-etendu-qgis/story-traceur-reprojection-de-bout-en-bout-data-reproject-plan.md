@@ -3,7 +3,7 @@ title: 'Reprojection d''une couche par QGIS (data.reproject)'
 type: 'feature'
 ticket: '7'
 created: '2026-11-08'
-status: 'built'
+status: done
 baseline_revision: '10a929646effea78949c5d2a677c63a14e9b7837'
 route: 'full'
 route_source: 'auto'

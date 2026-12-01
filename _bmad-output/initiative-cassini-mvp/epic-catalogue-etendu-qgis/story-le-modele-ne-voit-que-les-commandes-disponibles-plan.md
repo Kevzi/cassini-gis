@@ -3,7 +3,7 @@ title: 'Le modèle ne voit que les commandes disponibles'
 type: 'feature'
 ticket: '5'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: '3681a2a0bf9275f3661025833824ee33732e29c5'
 route: 'full'
 route_source: 'auto'

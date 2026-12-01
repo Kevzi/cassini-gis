@@ -3,7 +3,7 @@ title: 'Gisement : azimut compté depuis le nord du quadrillage'
 type: 'feature'
 ticket: '28'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: '624835c56a8e277651a0ab35e3f21b660c8cb50b'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Différence de couches (analysis.difference)'
 type: 'feature'
 ticket: '21'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '1544729cb88f0a5f18d6b0dc9087311f4c23aad6'
 route: 'full'
 route_source: 'auto'

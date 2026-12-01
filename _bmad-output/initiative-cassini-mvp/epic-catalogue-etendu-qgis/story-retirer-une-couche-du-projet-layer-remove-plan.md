@@ -3,7 +3,7 @@ title: 'Retirer une couche du projet (layer.remove)'
 type: 'feature'
 ticket: '27'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: 'e668ea6b067065f2efdf7d9a6318fbd248c48675'
 route: 'full'
 route_source: 'auto'

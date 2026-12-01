@@ -3,7 +3,7 @@ title: 'Plus proche voisin (analysis.nearest)'
 type: 'feature'
 ticket: '10'
 created: '2026-11-18'
-status: 'built'
+status: done
 baseline_revision: 'a0a3abf3c8e522728af66c68fe1001bcb156badc'
 route: 'full'
 route_source: 'auto'

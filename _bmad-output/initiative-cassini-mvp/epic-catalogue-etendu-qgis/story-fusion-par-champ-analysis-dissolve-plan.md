@@ -3,7 +3,7 @@ title: 'Fusion par champ (analysis.dissolve)'
 type: 'feature'
 ticket: '24'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: '161b0bade9123d0cacb3d0f395e9263ae5ba3cff'
 route: 'full'
 route_source: 'auto'

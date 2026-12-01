@@ -3,7 +3,7 @@ title: 'Garde-fou hors catalogue : refuser au lieu d''inventer un plan'
 type: 'feature'
 ticket: '35'
 created: '2026-11-21'
-status: 'built'
+status: done
 baseline_revision: '330f7000a787983d4e780cdd8b3e2c094de247ff'
 route: 'full'
 route_source: 'auto'

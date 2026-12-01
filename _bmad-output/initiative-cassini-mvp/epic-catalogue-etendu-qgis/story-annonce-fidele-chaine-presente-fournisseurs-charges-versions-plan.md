@@ -3,7 +3,7 @@ title: 'Annonce fidèle : chaîne présente, fournisseurs chargés, versions jou
 type: 'feature'
 ticket: '4'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: '055c25d6c041b0bc538b2ecb91fbea0abfabb9f0'
 route: 'full'
 route_source: 'auto'

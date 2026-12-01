@@ -3,7 +3,7 @@ title: 'Isochrone sur un réseau en degrés : calcul en mètres dans un système
 type: 'feature'
 ticket: '32'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'd8f814d643dcf8f53bffb713ee6f0e5932e8a9b4'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'MNT en degrés : calcul dans un système en mètres choisi par le noyau'
 type: 'feature'
 ticket: '33'
 created: '2026-11-21'
-status: 'built'
+status: done
 baseline_revision: '2cca560aeac5a30f5233652d9bfbb05d38c9320a'
 route: 'full'
 route_source: 'auto'

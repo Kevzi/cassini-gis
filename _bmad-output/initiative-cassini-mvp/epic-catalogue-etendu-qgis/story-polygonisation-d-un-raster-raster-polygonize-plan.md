@@ -3,7 +3,7 @@ title: 'Polygonisation d''un raster (raster.polygonize)'
 type: 'feature'
 ticket: '37'
 created: '2026-11-24'
-status: 'built'
+status: done
 baseline_revision: '75f48a2cf32624e309900e282bceb7aaf6f9675e'
 route: 'full'
 route_source: 'auto'

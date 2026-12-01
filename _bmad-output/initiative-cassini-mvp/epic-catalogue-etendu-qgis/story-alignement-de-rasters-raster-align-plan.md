@@ -3,7 +3,7 @@ title: 'Alignement de rasters (raster.align)'
 type: 'feature'
 ticket: '38'
 created: '2026-11-24'
-status: 'built'
+status: done
 baseline_revision: '10e2bd0f38a0cc15154f18432fb38ef31daee2f5'
 route: 'full'
 route_source: 'auto'

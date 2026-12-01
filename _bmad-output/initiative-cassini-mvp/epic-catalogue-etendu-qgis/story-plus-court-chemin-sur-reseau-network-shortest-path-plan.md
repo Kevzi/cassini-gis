@@ -3,7 +3,7 @@ title: 'Plus court chemin sur réseau (network.shortest_path)'
 type: 'feature'
 ticket: '13'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: 'a65cf26948a4b318f70a0f6824d31dcd15f12c35'
 route: 'full'
 route_source: 'auto'

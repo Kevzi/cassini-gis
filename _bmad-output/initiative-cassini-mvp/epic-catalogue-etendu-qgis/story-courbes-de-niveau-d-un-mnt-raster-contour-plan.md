@@ -3,7 +3,7 @@ title: 'Courbes de niveau d''un MNT (raster.contour)'
 type: 'feature'
 ticket: '26'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '0af4e656c2cec5769825975c90668f496ffdd490'
 route: 'full'
 route_source: 'auto'

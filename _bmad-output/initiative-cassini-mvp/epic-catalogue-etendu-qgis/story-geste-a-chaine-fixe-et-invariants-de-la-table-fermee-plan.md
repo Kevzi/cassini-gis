@@ -3,7 +3,7 @@ title: 'Geste à chaîne fixe et invariants de la table fermée'
 type: 'feature'
 ticket: '3'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: '616cef8344072a3899eeb8f9a2374ac764be0825'
 route: 'full'
 route_source: 'auto'

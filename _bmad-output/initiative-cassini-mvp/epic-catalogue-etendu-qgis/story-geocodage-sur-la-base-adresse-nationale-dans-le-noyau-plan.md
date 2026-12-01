@@ -3,7 +3,7 @@ title: 'Géocodage sur la Base Adresse Nationale, dans le noyau'
 type: 'feature'
 ticket: '16'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: 'ba45750dfbf42add7b444706cd10482a96376449'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Conversion de format (data.convert)'
 type: 'feature'
 ticket: '9'
 created: '2026-11-09'
-status: 'built'
+status: done
 baseline_revision: '7aee3b86d468cbda401d8992b3c4131742c002fd'
 route: 'full'
 route_source: 'auto'

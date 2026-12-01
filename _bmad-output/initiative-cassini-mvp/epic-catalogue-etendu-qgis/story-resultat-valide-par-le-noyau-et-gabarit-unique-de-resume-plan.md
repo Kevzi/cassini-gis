@@ -3,7 +3,7 @@ title: 'Résultat validé par le noyau et gabarit unique de résumé'
 type: 'feature'
 ticket: '1'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: 'e599bcedbb9a2049cb88af13e6b02ff7a656d6f1'
 route: 'full'
 route_source: 'auto'

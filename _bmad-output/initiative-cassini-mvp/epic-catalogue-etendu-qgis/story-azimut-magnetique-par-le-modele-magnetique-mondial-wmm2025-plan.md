@@ -3,7 +3,7 @@ title: 'Azimut magnétique par le modèle magnétique mondial (WMM2025)'
 type: 'feature'
 ticket: '29'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: 'ccbc57919a92f3523dd21909c0e7527d49ba1b4e'
 route: 'full'
 route_source: 'auto'

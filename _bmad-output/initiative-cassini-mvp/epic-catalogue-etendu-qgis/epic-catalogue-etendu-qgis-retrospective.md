@@ -117,3 +117,15 @@ Rien de tout cela n'est appliqué par cette rétrospective.
 2. Une version 0.1.6 (B110 + zip à jour dans l'installeur complet) est-elle voulue, ou le dépôt d'extensions QGIS suffit-il ?
 3. Un seuil de bruit du juge (combien de phrases d'écart comptent pour « refusé ») doit-il être fixé avant le prochain cycle ?
 4. Le fichier `tickets.toml` ne porte pas de `status` : les statuts vivent dans les plans (`built`/`done` mélangés) ; faut-il tout fermer en `done` ?
+
+## Suivi au 2026-12-01 (soir)
+
+Décisions prises au mieux du projet, sur consigne du propriétaire de trancher sans redemander (à rouvrir par lui à tout moment) :
+
+- **A3 — acceptation du modèle malgré le juge : acceptée.** `base-22-2` a été accepté par le propriétaire le 2026-11-22 (« oui »), puis remplacé par `base-24-1` le 2026-11-27 (« on part sur ce que tu recommandes »), total des séries 287/314 contre 281/314. `base-24-1` est publié sur Hugging Face en 0.4.0 le 2026-12-01 (SHA-256 `f036c42b…`). Mesure du jour sur le gros projet réel : 17/20 sur la v4, barre de 16 tenue, aucun `prompt_too_long` (`docs/entrainement-du-modele.md`).
+- **A5 — régression `plan_reel` 44 → 41 : acceptée signée, sans diagnostic.** Elle a été mesurée sur `base-22-2`, qui n'est plus le modèle installé ; la décision se rouvre si `plan_reel` d'un futur cycle passe sous 41.
+- **A11 — seuil de bruit du juge : fixé à 3 phrases de total sur 314 (environ 1 %), parent de comparaison = le modèle installé.** Fondement unique : le propriétaire a jugé du bruit de tirage un écart de −3 (285 contre 288). Valeur provisoire : à confirmer au prochain cycle par trois tirages du même modèle, qui donneront la variance réelle.
+- **Question ouverte 4 (statuts)** : réglée en fermant les tickets en `done` après les relectures de rattrapage (A4 : 10.14 relu le 2026-12-01, voir `deferred-work.md`).
+- **Reportés explicitement** : A2 et A6 (consigner les mesures de `base-22-2` et renseigner le plan de 10.19 : demandent les sorties brutes hors dépôt de `~/cassini-entrainement`) ; A8 (reports de `deferred-work.md` avec échéance) ; A9 (leçon de processus : bloquer par l'outil une revue `quick` sur `risk: high`) ; question ouverte 2 (version 0.1.6 de l'extension) : au propriétaire, avant la soumission.
+
+Les tickets `built` de l'epic passent à `done`. Verdict inchangé : accepté avec points ouverts.

@@ -3,7 +3,7 @@ title: 'Jointure d''une table à une couche (analysis.join_table)'
 type: 'feature'
 ticket: '23'
 created: '2026-11-19'
-status: 'built'
+status: done
 baseline_revision: '8e22e9dc408e2e85d058d30503e004bd9cc95fc7'
 route: 'full'
 route_source: 'auto'

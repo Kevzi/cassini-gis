@@ -3,7 +3,7 @@ title: 'Statistiques zonales d''un raster, altitudes d''un MNT par polygone'
 type: 'feature'
 ticket: '12'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '2240fa97a2ccfbb61345e2f6023c15bff3a65521'
 route: 'full'
 route_source: 'auto'
