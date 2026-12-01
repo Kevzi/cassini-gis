@@ -3,7 +3,7 @@ title: 'Le fil et ses cartes'
 type: 'feature'
 ticket: '1'
 created: '2026-11-08'
-status: 'built'
+status: done
 baseline_revision: '8e2707e876262e887f4990d33b923e860b930963'
 route: 'full'
 route_source: 'auto'

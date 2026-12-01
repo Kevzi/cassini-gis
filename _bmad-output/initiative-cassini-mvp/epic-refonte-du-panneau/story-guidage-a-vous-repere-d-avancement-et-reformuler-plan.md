@@ -3,7 +3,7 @@ title: 'Guidage : À vous, repère d''avancement et Reformuler'
 type: 'feature'
 ticket: '2'
 created: '2026-11-08'
-status: 'built'
+status: done
 baseline_revision: '3b495a5a2cd5cc7929d73cbabd74f27fa12ff6cf'
 route: 'full'
 route_source: 'auto'

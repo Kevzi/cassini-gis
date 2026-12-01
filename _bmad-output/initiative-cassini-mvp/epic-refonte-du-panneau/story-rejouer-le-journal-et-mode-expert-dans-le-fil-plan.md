@@ -3,7 +3,7 @@ title: 'Rejouer le journal et mode expert dans le fil'
 type: 'feature'
 ticket: '3'
 created: '2026-11-09'
-status: 'built'
+status: done
 baseline_revision: '8c69b8aabba1b452c7752aa76d2d81b8584982cd'
 route: 'full'
 route_source: 'auto'
