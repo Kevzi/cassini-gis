@@ -3,7 +3,7 @@ title: 'Complétion du plan par les conversions de points'
 type: 'feature'
 ticket: '22'
 created: '2026-11-08'
-status: 'built'
+status: done
 baseline_revision: 'b34eef3c71ceb91df17671e2e9471751ce38b9a8'
 route: 'full'
 route_source: 'auto'

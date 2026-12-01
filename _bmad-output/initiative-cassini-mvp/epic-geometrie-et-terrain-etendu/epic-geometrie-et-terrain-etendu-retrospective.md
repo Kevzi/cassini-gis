@@ -52,3 +52,7 @@ Aucune rétro précédente pour cet epic.
 ## Open questions
 
 1. GeoJSON 2008 en EPSG:2154 sous QGIS 4.x (F6) : à vérifier dès qu'une série 4.x est installée.
+
+## Suivi au 2026-12-01 (soir)
+
+A1 faite : la sonde commitée `qgis-plugin/tests/probe_demo_chaine.py` (point MGRS sur le MNT d'Annecy, converti en WGS84, reprojeté vers le système du MNT, champ de vision cumulé, PDF A3 carroyé UTM 1 km) a été passée avec le vrai modèle installé (`base-24-1`) et le noyau reconstruit le jour même : `VERDICT : OK`, rejeu identique sur 6 étapes, 0 connexion réseau (26 relevés). Le PDF a été rendu avec le Ghostscript de QGIS et regardé : titre, légende, échelle, flèche du nord, grille UTM de 1 km, sources, couche « 1 observateur » visible sur la carte. Ticket 11.22 à `done` ; verdict inchangé (accepté avec points ouverts : GeoJSON 2008 sous QGIS 4.x, F6).
