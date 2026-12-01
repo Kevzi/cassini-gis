@@ -54,7 +54,12 @@ fn serve_session(project: &str, calls: usize) -> Vec<Value> {
     }
     drop(stdin);
     let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "serve a échoué");
+    assert!(
+        out.status.success(),
+        "serve a échoué ({:?}) : stderr = {}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8(out.stdout)
         .unwrap()
         .lines()
@@ -183,7 +188,12 @@ fn plan_propose_without_a_model_is_a_typed_error_and_the_session_goes_on() {
     }
     drop(stdin);
     let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "serve a échoué");
+    assert!(
+        out.status.success(),
+        "serve a échoué ({:?}) : stderr = {}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
     let text = String::from_utf8(out.stdout).unwrap();
     let replies: Vec<Value> = text
         .lines()
@@ -416,7 +426,12 @@ fn serve_with_models(project: &str, models: &Path, messages: &[Value]) -> String
     }
     drop(stdin);
     let out = child.wait_with_output().unwrap();
-    assert!(out.status.success(), "serve a échoué");
+    assert!(
+        out.status.success(),
+        "serve a échoué ({:?}) : stderr = {}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
     let text = String::from_utf8(out.stdout).unwrap();
     text.lines().skip(1).map(|l| format!("{l}\n")).collect()
 }
