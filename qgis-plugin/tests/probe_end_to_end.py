@@ -49,6 +49,7 @@ QgsApplication.processingRegistry().addProvider(QgsNativeAlgorithms())
 import analysis  # noqa: E402
 import client  # noqa: E402
 import gestures  # noqa: E402
+import inventory  # noqa: E402
 import layer_add  # noqa: E402
 import layout_export  # noqa: E402
 
@@ -120,6 +121,8 @@ def new_client(on_event):
     process = QProcess()
     registry = gestures.GestureRegistry()
     registry.register("layer.add", layer_add.LayerAddGesture)
+    registry.register("project.inventory", inventory.ProjectInventoryGesture)
+    registry.register("layer.describe", inventory.LayerDescribeGesture)
     analysis.register_all(registry)
     registry.register("layout.export_pdf", layout_export.LayoutExportGesture)
     state["process"] = process  # garder la référence
