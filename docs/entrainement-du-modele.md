@@ -2913,3 +2913,17 @@ Les sections « Ajustement continu (5.54) », « Familles de la première séanc
 « Nuit d'expérience 5.55 », « Ré-entraînement de 10.17 », « Deux familles après l'essai
 réel `echelle_utm_reel` » et « Résultat de non-oubli de 10.17 : `base-17-1` » ont été
 déplacées telles quelles dans [entrainement-du-modele-journal.md](entrainement-du-modele-journal.md).
+
+### Ordre longitude/latitude d'une paire écrite avec lettres (5.64, 2026-12-01)
+
+Mesure demandée par le party mode du 2026-12-01 avant de toucher le garde-fou des coordonnées (`core/src/point.rs`), qui ne contrôle pas l'ordre. Modèle installé `base-24-1`, noyau du build local du jour, `cassini plan --model …modele.json` sur l'inventaire de l'épreuve (MNT `donnees/mnt_5m.tif`). Cinq phrases, trois en ordre inversé :
+
+| # | Phrase | Plan obtenu |
+|---|---|---|
+| 1 | Ligne de vue entre 5.90 E 45.90 N et 5.95 E 45.93 N, en WGS84. | `terrain.line_of_sight`, observateur x=5.9 y=45.9, cible x=5.95 y=45.93 (4326) |
+| 2 | Intervisibilité entre 5.90 E 45.90 N et 5.95 E 45.93 N. | identique |
+| 3 | Intervisibilité entre 45.90 N, 5.90 E et 45.93 N, 5.95 E. (inversé) | identique |
+| 4 | Le point 45.90 N 5.90 E a-t-il une vue dégagée sur 45.93 N 5.95 E ? (inversé) | identique |
+| 5 | Ligne de vue entre 45,90 N 5,90 E et 45,93 N 5,95 E. (inversé, virgule décimale) | identique |
+
+**Cinq plans sur cinq corrects, x = longitude et y = latitude** dans les cinq, y compris quand la phrase donne la latitude d'abord. Le risque que le modèle inverse une paire est donc écrit comme **faible, non nul** : une commande (`terrain.line_of_sight`), un inventaire, cinq phrases, pas de variation de graine. Le garde-fou n'est pas modifié ; le filet reste le plan affiché que l'utilisateur valide. À rouvrir si un essai réel d'un prochain cycle produit une paire inversée.
