@@ -482,7 +482,7 @@ jobs:
           # Le modèle est listé par model.list (le noyau le cherche dans models\ à côté de lui).
           $liste = & "$dir\bin\cassini.exe" run model.list | Out-String
           Write-Host $liste
-          if ($liste -notmatch 'cassini-composition-4b-0.3.0-Q4_K_M\.gguf') { throw "model.list ne liste pas le modèle" }
+          if ($liste -notmatch 'cassini-composition-4b-0.4.0-Q4_K_M\.gguf') { throw "model.list ne liste pas le modèle" }
           if ($liste -notmatch [string]$modele.taille) { throw "model.list ne donne pas la taille $($modele.taille)" }
           $gguf = "$dir\bin\models\cassini-composition-4b-0.4.0-Q4_K_M.gguf"
           if ((Get-FileHash $gguf -Algorithm SHA256).Hash.ToLower() -ne $modele.sha256) { throw "SHA-256 du modèle installé différent" }

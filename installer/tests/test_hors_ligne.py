@@ -262,6 +262,38 @@ class TestModele(Base):
         self.assertTrue(d["url"].endswith("/cassini-composition-4b-0.4.0-Q4_K_M.gguf"))
         self.assertTrue(d["url"].startswith("https://huggingface.co/KevziFar/cassini-composition-4b-GGUF/"))
 
+    def test_aucun_nom_ni_empreinte_de_modele_en_dur_ne_differe_de_la_declaration(self):
+        """`installer/modele.json` est la source ; tout nom `cassini-composition-4b-X.Y.Z-…gguf` ou
+        empreinte de 64 chiffres écrits ailleurs doit être celui de la déclaration (rétro de
+        l'epic publication, A3 : le modèle avait changé sans que les installeurs suivent)."""
+        import re
+        d = tm.lire_declaration()
+        racine = Path(__file__).resolve().parents[2]
+        fichiers = [
+            ".github/workflows/release.yml",
+            "installer/cassini-hors-ligne.iss",
+            "installer/assembler_linux.py",
+            "installer/telecharger_modele.py",
+            "docs/modele-hugging-face/publier.ps1",
+            "docs/modele-hugging-face/README.md",
+            "docs/publier-une-version.md",
+        ]
+        noms_ok = {d["nom_installe"]}
+        EMPREINTE_DU_MODELE = (
+            "installer/cassini-hors-ligne.iss",
+            "docs/modele-hugging-face/publier.ps1",
+            "docs/modele-hugging-face/README.md",
+        )
+        for rel in fichiers:
+            texte = (racine / rel).read_text(encoding="utf-8")
+            for nom in re.findall(r"cassini-composition-4b-\d+\.\d+\.\d+-Q4_K_M\\?\.gguf", texte):
+                nom = nom.replace("\\", "")
+                self.assertIn(nom, noms_ok, "%s cite %s, la déclaration dit %s" % (rel, nom, d["nom_installe"]))
+            if rel not in EMPREINTE_DU_MODELE:
+                continue  # d'autres empreintes (SDK, outils) vivent dans ces fichiers
+            for h in re.findall(r"\b[0-9a-f]{64}\b", texte):
+                self.assertEqual(h, d["sha256"], "%s porte une empreinte qui diffère de la déclaration" % rel)
+
     def test_declaration_incomplete(self):
         f = self.d / "d.json"
         f.write_text(json.dumps({"url": "x"}), encoding="utf-8")
