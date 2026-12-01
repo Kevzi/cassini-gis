@@ -3,7 +3,7 @@ title: 'Journal chaîné par empreinte'
 type: 'feature'
 ticket: '13'
 created: '2026-11-27'
-status: 'built'
+status: done
 baseline_revision: '46104c5144bc1c2726dba91b46ec7edde69f253c'
 route: 'full'
 route_source: 'auto'

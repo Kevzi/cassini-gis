@@ -3,7 +3,7 @@ title: 'Serve : borne de ligne et confiance au journal reçu'
 type: 'bugfix'
 ticket: '16'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: '3ac1b2f'
 route: 'full'
 route_source: 'auto'

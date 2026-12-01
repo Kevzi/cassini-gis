@@ -3,7 +3,7 @@ title: 'Validation des paramètres, erreurs typées et exécutant abstrait'
 type: 'feature'
 ticket: '4'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'b543b01d760330dd3bb269e42ce1f91771f51a0f'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Refactor sweep : nettoyage de fin d''epic 2'
 type: 'refactor'
 ticket: '9'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '629d811340362c724648402de272d2277a213220'
 route: 'oneshot'
 route_source: 'auto'

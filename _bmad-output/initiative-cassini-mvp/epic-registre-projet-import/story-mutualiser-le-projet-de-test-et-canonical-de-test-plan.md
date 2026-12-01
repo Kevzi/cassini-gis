@@ -3,7 +3,7 @@ title: 'Mutualiser le projet de test et canonical de test'
 type: 'refactor'
 ticket: '19'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: '90ad6e7'
 route: 'full'
 route_source: 'auto'

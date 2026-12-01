@@ -3,7 +3,7 @@ title: 'Rejeu du journal par cassini replay'
 type: 'feature'
 ticket: '6'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '5cb85552abbba1ed660a373a8ee164b5e04a3baa'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Canal des ordres : réponse mal formée, code d erreur de l extension, a
 type: 'bugfix'
 ticket: '15'
 created: '2026-11-30'
-status: 'built'
+status: done
 baseline_revision: 'dacbd4a5ecd2f949c5020276a4d0fad075134bc3'
 route: 'full'
 route_source: 'auto'

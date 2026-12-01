@@ -3,7 +3,7 @@ title: 'API publique du registre et programme noyau composé'
 type: 'feature'
 ticket: '14'
 created: '2026-11-27'
-status: 'built'
+status: done
 baseline_revision: '331cbd0ae7959f417bed610c4b982c6b740f6dfa'
 route: 'full'
 route_source: 'auto'

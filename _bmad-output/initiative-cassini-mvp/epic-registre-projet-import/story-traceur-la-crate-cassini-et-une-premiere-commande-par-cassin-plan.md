@@ -3,7 +3,7 @@ title: 'Traceur : la crate cassini et une première commande par cassini run'
 type: 'feature'
 ticket: '1'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '6a04be445b4e56f42b8d59b2fe5d2ef88d7d5d1e'
 route: 'full'
 route_source: 'auto'

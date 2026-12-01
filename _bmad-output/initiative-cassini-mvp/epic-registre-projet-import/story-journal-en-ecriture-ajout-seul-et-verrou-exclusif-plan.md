@@ -3,7 +3,7 @@ title: 'Journal en écriture, ajout seul et verrou exclusif'
 type: 'feature'
 ticket: '5'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'a1804547ce1f7da3147b3b6aa14c0917ad002fc7'
 route: 'full'
 route_source: 'auto'

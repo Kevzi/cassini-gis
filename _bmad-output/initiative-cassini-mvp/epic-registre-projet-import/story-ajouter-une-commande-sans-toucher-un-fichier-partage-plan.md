@@ -3,7 +3,7 @@ title: 'Ajouter une commande sans toucher un fichier partagé'
 type: 'feature'
 ticket: '2'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '8083c60b2d5f50c19a53ae8e198ef89a136fbe08'
 route: 'full'
 route_source: 'auto'

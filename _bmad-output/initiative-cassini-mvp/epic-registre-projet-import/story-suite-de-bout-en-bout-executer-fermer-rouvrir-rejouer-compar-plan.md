@@ -3,7 +3,7 @@ title: 'Suite de bout en bout : exécuter, fermer, rouvrir, rejouer, comparer'
 type: 'feature'
 ticket: '10'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'e30262bb26fd2a7e19d05cb946d03b638f548da8'
 route: 'oneshot'
 route_source: 'auto'

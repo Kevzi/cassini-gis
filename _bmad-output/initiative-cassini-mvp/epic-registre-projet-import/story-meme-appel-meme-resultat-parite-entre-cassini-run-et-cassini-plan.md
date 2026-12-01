@@ -3,7 +3,7 @@ title: 'Même appel, même résultat : parité entre cassini run et cassini serv
 type: 'feature'
 ticket: '8'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'bedbd710f415572d375ad997bb57d49910ff39ea'
 route: 'oneshot'
 route_source: 'auto'

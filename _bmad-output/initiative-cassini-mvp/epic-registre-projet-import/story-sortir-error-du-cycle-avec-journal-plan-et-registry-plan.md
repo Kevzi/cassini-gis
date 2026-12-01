@@ -3,7 +3,7 @@ title: 'Sortir error du cycle avec journal, plan et registry'
 type: 'refactor'
 ticket: '20'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: '3712229'
 route: 'full'
 route_source: 'auto'

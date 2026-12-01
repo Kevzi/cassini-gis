@@ -3,7 +3,7 @@ title: 'Le canal local : cassini serve, session.hello et commandes disponibles'
 type: 'feature'
 ticket: '7'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '7f55dd57f6dd595adc73fdbfa47eb6403cf83c0e'
 route: 'full'
 route_source: 'auto'

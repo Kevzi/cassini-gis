@@ -3,7 +3,7 @@ title: 'ErrorReport::new remplace les littéraux'
 type: 'refactor'
 ticket: '18'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: '22e8a0c'
 route: 'full'
 route_source: 'auto'

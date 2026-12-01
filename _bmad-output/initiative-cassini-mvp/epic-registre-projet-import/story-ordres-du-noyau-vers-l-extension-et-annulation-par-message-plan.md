@@ -3,7 +3,7 @@ title: "Ordres du noyau vers l'extension et annulation par message"
 type: 'feature'
 ticket: '11'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '5cc23616ed2514b7cbc0e5a21c7aee5f2e2cc7b5'
 route: 'full'
 route_source: 'auto'

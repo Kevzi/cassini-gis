@@ -3,7 +3,7 @@ title: 'Rejeu en même session : une lecture du projet diverge sans dire pourquo
 type: 'bugfix'
 ticket: '12'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: '962a1d4cabdfbd0147c2608c5c364883dbdfcf30'
 route: 'full'
 route_source: 'pinned'

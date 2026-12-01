@@ -3,7 +3,7 @@ title: 'Contrat complet d''une commande, contrôlé par le registre lui-même'
 type: 'feature'
 ticket: '3'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'c8906bf7fd874b20feba3be8ffaa36e0c3688341'
 route: 'full'
 route_source: 'auto'
