@@ -206,3 +206,87 @@ notes = [
   "Hors de ce ticket : C4 (jointure du fil de lecture, accepte en 2.11) et C6 (constats non verifies, a rouvrir avant ticket). Pas de changement de protocole : un code hors motif est remplace, la forme des messages ne change pas.",
   "Controle hors des criteres : relecture a plusieurs lentilles (thorough), risque high sur le canal (CLAUDE.md §8).",
 ]
+
+[[entry]]
+id = 16
+type = "bug"
+title = "Serve : borne de ligne et confiance au journal recu"
+description = "Retro registre-projet-import, A1 (F15, F16). Une ligne de l'entree de serve n'avait aucune borne de taille ; un journal recu d'ailleurs n'avait aucune decision de confiance."
+verify = "Une ligne de plus de 16 Mo est ecartee avec une erreur -32600 sans etre gardee en memoire et la ligne suivante est lue ; decision : un journal recu se rejoue avec avertissement, la chaine par empreinte mettant la session en lecture seule s'il est casse."
+covers = ["R3", "R4"]
+after = [15]
+hitl = false
+risk = "high"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A1",
+]
+
+[[entry]]
+id = 17
+type = "story"
+title = "Reconcilier la spec : journal sans projet, forme unique step:k"
+description = "Retro registre-projet-import, A2 (F21, F22). CLAUDE.md §4 disait que toute execution est journalisee alors que --project est facultatif ; step:k etait dit provisoire face a out:k.n."
+verify = "CLAUDE.md §4 precise qu'il n'y a pas de journal sans projet ; la regle 9 de docs/regle-de-redaction-des-commandes.md dit que step:k est la seule forme ecrite et out:k.n la forme interne du journal."
+covers = ["R4"]
+after = [15]
+hitl = false
+risk = "low"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A2",
+]
+
+[[entry]]
+id = 18
+type = "story"
+title = "ErrorReport::new remplace les litteraux"
+description = "Retro registre-projet-import, A4 (F8). Six litteraux ErrorReport en cli/src/lib.rs et core/src/serve.rs."
+verify = "ErrorReport::new(code, message) existe dans core/src/error.rs et remplace les litteraux ; clippy propre, tests du noyau et de la CLI inchanges."
+covers = ["R1"]
+after = [15]
+hitl = false
+risk = "low"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A4 (F8)",
+]
+
+[[entry]]
+id = 19
+type = "story"
+title = "Mutualiser le projet de test et canonical de test"
+description = "Retro registre-projet-import, A4 (F7). Le projet de test est copie dans journal/tests.rs, serve/tests.rs, cli/src/lib.rs et quatre fichiers de cli/tests ; canonical est recodee dans cli/tests/parity.rs."
+verify = "Une seule definition du projet de test et de canonical, partagee par le noyau et la CLI ; plus de copie ; tous les tests passent."
+covers = ["R1"]
+after = [18]
+hitl = false
+risk = "low"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A4 (F7)",
+]
+
+[[entry]]
+id = 20
+type = "story"
+title = "Sortir error du cycle avec journal, plan et registry"
+description = "Retro registre-projet-import, A4 (F10). core/src/error.rs importe JournalError, PlanError et RegistryError, qui importent error en retour."
+verify = "Le module error ne depend plus des modules qui l'utilisent (les conversions vivent du cote de chaque type d'erreur) ; tests et clippy inchanges."
+covers = ["R1"]
+after = [18]
+hitl = false
+risk = "medium"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A4 (F10)",
+]
+
+[[entry]]
+id = 21
+type = "story"
+title = "Decouper journal/mod.rs et registry.rs"
+description = "Retro registre-projet-import, A4 (F9, N5). journal/mod.rs fait 2 369 lignes et registry.rs 1 248 ; serve.rs 1 194 a surveiller."
+verify = "journal/mod.rs et registry.rs decoupes en sous-modules sans changement de comportement ; aucun test modifie hors chemins d'import ; releve des tailles avant/apres."
+covers = ["R1", "R4"]
+after = [19, 20]
+hitl = false
+risk = "high"
+references = [
+  "retro — _bmad-output/initiative-cassini-mvp/epic-registre-projet-import/epic-registre-projet-import-retrospective.md, action A4 (F9, N5)",
+]
