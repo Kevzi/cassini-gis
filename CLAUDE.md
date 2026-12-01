@@ -59,7 +59,8 @@ code existant reste au dépôt comme fondation.
 2. **Pas de GPL ni de LGPL dans le noyau**, y compris par liaison statique et y
    compris transitivement. Conséquence directe : ni GEOS, ni l'extension
    `spatial` de DuckDB qui le lie statiquement. Licences autorisées dans le
-   noyau : MIT, Apache-2.0, BSD.
+   noyau : MIT, Apache-2.0, BSD, et les permissives équivalentes que `deny.toml`
+   admet (ISC, Unicode-3.0, Unlicense, MIT-0, Zlib) ; `deny.toml` fait foi.
 3. **L'extension QGIS est en GPL**, QGIS l'étant. Elle vit séparée du noyau, le
    noyau ne lie jamais QGIS, et les deux communiquent **à distance de bras, par
    processus séparé**. Passer par QGIS ne lève pas le principe 2 : QGIS embarque
