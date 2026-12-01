@@ -3,7 +3,7 @@ title: 'Suite de demo complete en une commande'
 type: 'feature'
 ticket: '8'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: 'e9a0e79c7fcd284093977acf3cbec7ac98e408d4'
 route: 'full'
 route_source: 'auto'

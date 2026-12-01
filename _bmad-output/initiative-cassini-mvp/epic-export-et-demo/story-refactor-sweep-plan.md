@@ -3,7 +3,7 @@ title: 'Refactor sweep de l''epic export et démo'
 type: 'chore'
 ticket: '7'
 created: '2026-11-15'
-status: 'built'
+status: done
 baseline_revision: 'df7af9f3a9279d1a02c8ecada196ee69a7572151'
 route: 'oneshot'
 route_source: 'auto'
