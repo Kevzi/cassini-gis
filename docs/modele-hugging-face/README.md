@@ -43,6 +43,8 @@ French request into a sequence of typed commands that the user reviews before an
 
 SHA-256 : `f036c42b9143eb21c3176c71b6ba3069779f5be9b4b4839ea9c2db109a4e5698`
 
+**Ce que l'empreinte garantit.** Cassini vérifie, avant de s'en servir, que le fichier du modèle n'a pas été abîmé ni remplacé par un autre. Elle ne protège pas d'une personne qui peut écrire dans votre dossier de modèles : celle-ci pourrait aussi y changer l'empreinte attendue. Le fichier est vérifié à la préparation d'un plan ; un fichier remplacé entre cette vérification et le chargement n'est pas revérifié.
+
 Posé dans le dossier `models\` à côté de `cassini.exe`, le noyau le trouve seul. Les installeurs
 de Cassini le téléchargent depuis cette adresse et vérifient cette empreinte.
 

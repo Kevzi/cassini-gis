@@ -1201,3 +1201,21 @@ risk = "medium"
 notes = [
   "Creee le 2026-11-29 (action A2 de la retro de l'epic agent-et-mcp, constats F1, F2, F11) : ne se construit qu'une fois 5.33 a 5.62 construits (CLAUDE.md §8, retro de l'epic 9 A1).",
 ]
+
+[[entry]]
+id = 64
+type = "spike"
+title = "Ordre longitude/latitude du garde-fou : mesurer si le modele inverse une paire ecrite avec lettres"
+description = "Relecture thorough de 10.17 (2026-12-01) : pour « 5.90 E 45.90 N », un plan avec x=45.9 et y=5.9 en 4326 passe le garde-fou de core/src/point.rs (`take` et `hemisphere_codes` ne gardent que le code 4326, sans lien avec les points du plan). Limite anterieure a 10.17. Decision du party mode du 2026-12-01 : reporte, mesure d'abord, car le filet est le plan affiche que l'utilisateur valide."
+verify = "Cinq phrases a paire ecrite avec lettres, dont trois en ordre inverse (« 45.90 N, 5.90 E »), jouees avec le vrai modele installe, plan obtenu consigne tel quel dans docs/entrainement-du-modele.md. Si le modele ne met jamais x et y a l'envers : le risque est ecrit comme faible et le ticket se ferme. S'il les inverse une fois : ouvrir une story qui lie le garde-fou aux points du plan (x = longitude, y = latitude pour une paire lue avec lettres), risque high, relecture thorough."
+covers = []
+after = []
+hitl = false
+risk = "high"
+references = [
+  "decision — _bmad-output/party-mode/memories/installed/.memlog.md, entree outcome du 2026-12-01",
+  "deferred — _bmad-output/initiative-cassini-mvp/deferred-work.md, section relectures thorough de rattrapage (10.17)",
+]
+notes = [
+  "Decision: 2026-12-01 — party mode (delegation du proprietaire) : reporte, mesure d'abord ; pas de correctif `x > y` (casse l'hemisphere sud) ; Winston veut le ticket ecrit.",
+]
