@@ -3,7 +3,7 @@ title: 'Faire repondre un modele quantifie hors ligne sur le poste'
 type: 'chore'
 ticket: '1'
 created: '2026-10-14'
-status: 'built'
+status: done
 baseline_revision: '10a094b6d8b647ae20c22a76ca144bf6d70e3187'
 route: 'oneshot'
 route_source: 'auto'

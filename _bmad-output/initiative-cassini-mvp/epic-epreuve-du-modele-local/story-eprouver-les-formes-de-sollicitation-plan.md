@@ -3,7 +3,7 @@ title: 'Eprouver les formes de sollicitation'
 type: 'chore'
 ticket: '5'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'e411baf'
 route: 'oneshot'
 route_source: 'pinned'

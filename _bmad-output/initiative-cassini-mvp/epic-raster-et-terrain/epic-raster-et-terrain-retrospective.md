@@ -265,3 +265,7 @@ Prises à la lecture de cette rétrospective ; elles tranchent les questions ouv
 
 - Les journaux de session n'ont pas été lus : le pourquoi des choix de risque `medium` pour 4.2 et
   4.4 n'est connu que par la note de la relecture 4.4.
+
+## Suivi au 2026-12-01
+
+R1 et R2 : faits par le ticket 4.11 (commit `9d0faf2`, relecture `thorough`) : MNT en pseudo-mètres (EPSG:3857, 3395) refusés avec message, pente en degrés portable (`libm`, licence acceptée par `cargo deny`), tests figés. R8 : la rétro de l'epic agent-et-mcp existe. R3 (champ de vision derrière les trous), R4 (reports), R5 (règle de déterminisme), R6 (classer `high` toute analyse, déjà CLAUDE.md §8) et R7 (réconcilier CLAUDE.md §3 avec le réalisé) : **non appliqués**, aucun n'est bloquant ; R3 reste « visible » par défaut jusqu'à décision d'un utilisateur qui s'en plaint. Le ticket 4.11 passe à `done` ; verdict inchangé.

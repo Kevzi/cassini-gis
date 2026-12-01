@@ -96,3 +96,7 @@ Lecture du « Done when » sur les preuves, pour la décision humaine :
 ## Assumptions
 
 Run interactif : les confirmations (retro malgré `pending_tickets`, pas de priorité particulière) sont données par le propriétaire. Deux périmètres réduits : (a) `git_evidence.py` non lancé, plages relevées à la main ; (b) `bmad-review` non invoqué sur la diff de l'epic, la passe de frontières a été faite à la lecture, sur la base de revues `quick` déjà passées pour chaque ticket. Le critère 4 n'a pas été éprouvé câble débranché dans ce retro.
+
+## Suivi au 2026-12-01
+
+A1 écartée par le propriétaire (2026-10-15) ; A2, A3 et A4 appliquées à cette date (plans rangés, README et `run_forms.py` corrigés) ; A5 (écart AD-15 et poste plus modeste) et A6 (recalcul des chiffres contre le JSON) sont des leçons de processus reprises par la suite, l'epic 5 et les mesures de l'epic 8 s'étant déroulés avec ces règles. Les tickets 8.1 à 8.6 passent à `done` ; verdict inchangé.

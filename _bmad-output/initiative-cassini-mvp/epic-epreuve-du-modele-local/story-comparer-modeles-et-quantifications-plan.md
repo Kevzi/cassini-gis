@@ -3,7 +3,7 @@ title: 'Comparer modeles et quantifications'
 type: 'chore'
 ticket: '4'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: '3031462'
 route: 'oneshot'
 route_source: 'pinned'

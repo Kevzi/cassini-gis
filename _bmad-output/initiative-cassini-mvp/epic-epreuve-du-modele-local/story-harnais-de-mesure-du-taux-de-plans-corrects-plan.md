@@ -3,7 +3,7 @@ title: 'Harnais de mesure du taux de plans corrects'
 type: 'chore'
 ticket: '3'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'e777918'
 route: 'oneshot'
 route_source: 'pinned'

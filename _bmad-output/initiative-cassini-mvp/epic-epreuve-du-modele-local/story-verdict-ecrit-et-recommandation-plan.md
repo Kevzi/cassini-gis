@@ -3,7 +3,7 @@ title: 'Verdict écrit et recommandation'
 type: 'chore'
 ticket: '6'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'f2f60a91c11fdc80e5d78b159589d12fc3ddca58'
 route: 'oneshot'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Refuser les MNT en pseudo-mètres et rendre la pente en degrés portable
 type: 'bugfix'
 ticket: '11'
 created: '2026-11-05'
-status: 'built'
+status: done
 baseline_revision: '147695444eedc014b2fc017ec55849ad84529394'
 route: 'oneshot'
 route_source: 'auto'

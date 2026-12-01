@@ -3,7 +3,7 @@ title: 'Registre factice et jeu de phrases de reference — partie 1 : catalogue
 type: 'chore'
 ticket: '2'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'f729b1b09c26d58f7b0f5e0812eee8c90dc20c65'
 route: 'oneshot'
 route_source: 'pinned'
