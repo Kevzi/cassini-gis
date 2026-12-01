@@ -1462,3 +1462,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/initiative-cassini-mvp/epic-agent-et-mcp/story-garde-fou-une-coordonnee-du-plan-vient-de-la-demande-jamais-plan.md`
   summary: Garde-fou des coordonnées (`core/src/point.rs`, `take` et `hemisphere_codes`) : l'ordre longitude/latitude n'est pas contrôlé. Pour « 5.90 E 45.90 N », un plan avec x=45.9 et y=5.9 en 4326 passe.
   evidence: Relecture thorough indépendante du 2026-12-01 (10.17), gravité medium, par lecture du code (plan inversé non exécuté). Limite déjà présente avant 10.17 (« quel que soit l'ordre des points »), devenue évitable avec les lettres E/N. Piste : pour une paire lue avec lettres, exiger x=longitude, y=latitude ; demande de changer la conception du garde-fou (aujourd'hui un sac de codes sans lien avec les points du plan), donc à décider avant. Aussi, low : « nord-est » lu comme « N » ; S et W non lus (une question à l'utilisateur, sûr) ; le détecteur du test d'entraînement est plus lâche que le garde-fou.
+
+## Deferred from: recette du 2026-12-01 (v0.1.6)
+
+- source_plan: `.github/workflows/recette.yml`
+  summary: Un test de `cli/tests/end_to_end.rs`, `agent_models_lists_two_models_and_an_unknown_choice_is_refused`, a échoué une fois en CI (« serve a échoué », commit `87cb463`) sans échouer sur le même code juste après (`1b81726`, `1d45416`) ni en 120 exécutions locales.
+  evidence: Instable, cause inconnue. Le message d'assertion montre maintenant le code de sortie et la sortie d'erreur de `serve` (commit `1d45416`) : si cela revient, la cause sera dans le journal de la recette. Même jour : l'étape « Dépendances système de Tauri v2 » du job Rust est restée bloquée 45 minutes avant d'être relancée à la main.

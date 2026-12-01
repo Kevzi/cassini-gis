@@ -138,3 +138,9 @@ Points ouverts, aucun bloquant hors 7.14 : F9 (preuve de 7.13), F11 (parcours ma
 | A5 robustesse de `cassini.sh`, A6 réconciliation de l'epic, A7 reports, A8 leçon de processus, A9 source des phrases de 7.11 | **Reportés explicitement**, non bloquants | — |
 
 Les tickets `built` autres que 7.14 passent à `done`. Verdict : **rejeté** tant que 7.14 n'est pas fait (règle du verdict machine : un ticket inachevé) ; le propriétaire peut accepter l'epic sans 7.14 en l'écrivant lui-même.
+
+## Suivi au 2026-12-01 (nuit) : release v0.1.6
+
+L'étiquette `v0.1.6` a été posée sur `1d45416` (recette verte, essai à blanc vert, `HF_TOKEN` présent). La release a réussi et est publiée comme « Latest » : noyau Windows (gpu), 11 DLL, `cassini-installeur-en-ligne.exe`, `manifeste.json`, noyau Linux, `cassini.sh`, textes de licences. La porte 2 est déposée sur Hugging Face (`cassini-installeur-complet-0.1.6.exe`, `cassini-complet-linux-0.1.6.tar`, leurs fichiers d'empreintes). La page d'accueil a été régénérée (`installer/page_accueil.py`) ; ses empreintes d'installeur complet et d'archive Linux ont été recoupées avec les fichiers d'empreintes de Hugging Face, puis la page en ligne a été relue : elle montre la 0.1.6. Ceci vérifie donc, pour la première fois sur une vraie étiquette, ce que l'essai à blanc ne pouvait pas prouver (recette verte du commit, dépôt de la porte 2, `gh release create`).
+
+Non vérifié : un parcours d'installation sur un poste propre, par les deux portes (c'est le ticket 7.14, qui reste à faire par une personne extérieure) ; la soumission de l'extension au dépôt d'extensions QGIS, qui exige le compte du propriétaire : l'archive prête est `cassini_qgis-0.1.6.zip` (199 188 octets, SHA-256 `ea4a6d04…58fd`, sans binaire, QGIS 3.44 à 4.99).
