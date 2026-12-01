@@ -22,7 +22,7 @@ pub use plans::Composer;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashSet};
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -143,19 +143,54 @@ impl Current {
     }
 }
 
+/// Taille maximale d'une ligne de l'entrée : au-delà, la ligne est écartée sans être gardée en
+/// mémoire (une ligne sans fin ne doit pas faire grossir le noyau sans limite).
+const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+
+/// Ligne de remplacement d'une ligne trop longue : `classify` y répond par une erreur.
+const OVERSIZED_LINE: &str = "\u{0}ligne-trop-longue";
+
 /// Le fil de lecture : il ne fait que lire des lignes et les passer.
 fn read_lines(input: &mut impl BufRead, tx: Sender<Msg>) {
+    read_bounded_lines(input, tx, MAX_LINE_BYTES);
+}
+
+fn read_bounded_lines(input: &mut impl BufRead, tx: Sender<Msg>, max: usize) {
     let mut buf = Vec::new();
     loop {
         buf.clear();
-        match input.read_until(b'\n', &mut buf) {
+        match input
+            .by_ref()
+            .take(max as u64 + 1)
+            .read_until(b'\n', &mut buf)
+        {
             Ok(0) => {
                 let _ = tx.send(Msg::Eof);
                 return;
             }
             Ok(_) => {
+                let oversized = buf.len() > max && buf.last() != Some(&b'\n');
+                if oversized {
+                    // Le reste de la ligne est jeté jusqu'à son terme.
+                    loop {
+                        buf.clear();
+                        match input.by_ref().take(max as u64).read_until(b'\n', &mut buf) {
+                            Ok(0) => break,
+                            Ok(_) if buf.last() == Some(&b'\n') => break,
+                            Ok(_) => {}
+                            Err(e) => {
+                                let _ = tx.send(Msg::Failed(e));
+                                return;
+                            }
+                        }
+                    }
+                }
                 let text = String::from_utf8_lossy(&buf);
-                let line = text.trim();
+                let line = if oversized {
+                    OVERSIZED_LINE
+                } else {
+                    text.trim()
+                };
                 if !line.is_empty() && tx.send(Msg::Line(line.to_string())).is_err() {
                     return;
                 }
@@ -462,6 +497,15 @@ enum Incoming {
 
 /// Lit une ligne. `Err` porte la réponse d'erreur à écrire telle quelle.
 fn classify(line: &str) -> Result<Incoming, Value> {
+    if line == OVERSIZED_LINE {
+        return Err(error_response(
+            Value::Null,
+            RpcError::protocol(
+                INVALID_REQUEST,
+                "Requête invalide : la ligne dépasse la taille maximale.",
+            ),
+        ));
+    }
     let Ok(message) = serde_json::from_str::<Value>(line) else {
         return Err(error_response(
             Value::Null,

@@ -102,7 +102,7 @@ Proposés, non appliqués.
 
 | # | Action | Constats | Propriétaire |
 |---|---|---|---|
-| A1 | Trancher la confiance envers un journal venu d'ailleurs (F15) et poser une borne de ligne sur `serve` (F16) avant toute diffusion de projets avec journal | F15, F16 | Propriétaire, puis ticket |
+| A1 | **Fait le 2026-12-01.** F16 : borne de 16 Mo par ligne sur `serve`, ligne trop longue écartée avec une erreur `-32600` (`core/src/serve.rs`, test `oversized_line_is_replaced_and_next_line_survives`). F15 tranché : un journal reçu se rejoue avec avertissement, jamais refusé, car il ne porte que des commandes du registre, validées par schéma, et la chaîne par empreinte (`journal_chain`) met la session en lecture seule s'il est cassé | F15, F16 | Fait |
 | A2 | Réconcilier la spec : énoncé de R4 contre `--project` facultatif, forme unique de référence entre étapes, règle 9 de la documentation | F21, F22 | Propriétaire, `bmad-architecture` |
 | A3 | Relecture `thorough` de rattrapage sur 2.11 : **faite le 2026-11-30**, voir « Rattrapage de 2.11 ». Reste à décider les correctifs C1 et C2 | N1 | Fait ; correctifs : Dev |
 | A4 | Prochain balayage : mutualiser le projet de test et `canonical` de test, `ErrorReport` unique, découper `journal/mod.rs` (2 369) et `registry.rs` (1 248), sortir `error` du cycle | F7–F10, N5 | Dev |
@@ -141,6 +141,6 @@ Ce qui est bien tenu, par tests lus : étape annulée sans `result` ni `error` (
 
 ## Open questions
 
-1. F15 : un journal reçu d'un tiers doit-il être refusé, ou rejoué avec avertissement seulement ?
+1. F15 : **tranchée le 2026-12-01** — rejeu avec avertissement ; voir A1.
 2. Les constats marqués « non relu » (F10, F16 partiel, F19, F20) viennent du sous-agent ; à rouvrir avant d'en faire des tickets.
 3. Aucun journal de session : pas de leçon sur ce qui a été essayé et abandonné.

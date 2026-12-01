@@ -4074,3 +4074,20 @@ fn a_refusal_on_an_open_journal_adds_no_line_and_keeps_the_step_number() {
     assert_eq!(journal[1]["step"], 2);
     c.close().1.unwrap();
 }
+
+#[test]
+fn oversized_line_is_replaced_and_next_line_survives() {
+    let mut data = vec![b'a'; 50];
+    data.extend_from_slice(b"\n{\"ok\":1}\n");
+    let (tx, rx) = std::sync::mpsc::channel();
+    read_bounded_lines(&mut Cursor::new(data), tx, 10);
+    let mut lines = Vec::new();
+    while let Ok(Msg::Line(l)) = rx.recv() {
+        lines.push(l);
+    }
+    assert_eq!(
+        lines,
+        vec![OVERSIZED_LINE.to_string(), "{\"ok\":1}".to_string()]
+    );
+    assert!(classify(OVERSIZED_LINE).is_err());
+}
