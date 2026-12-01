@@ -28,9 +28,10 @@ installation viennent des notes du propriétaire (2026-11-25 à 2026-11-27), non
 - **Retour arrière** : `~/cassini-modeles/base-22-2` (même nom de GGUF, SHA-256
   `97BDC957…F41A`) et `~/cassini-modeles/base-22-2-installe-0.3.0` (le GGUF 0.3.0 et les
   deux `modele.json` d'origine). Recopier le GGUF sous le nom simple.
-- **Attention** : `installer/modele.json` et `installation.json` désignent encore le modèle
-  `cassini-composition-4b-0.3.0-Q4_K_M.gguf` (SHA-256 `97bdc957…`, soit `base-22-2`) :
-  « Mettre à jour Cassini » pourrait le réinstaller par-dessus `base-24-1`.
+- **Publié le 2026-12-01** : `base-24-1` est sur Hugging Face sous le nom
+  `cassini-composition-4b-0.4.0-Q4_K_M.gguf` (SHA-256 `f036c42b…`, vérifié côté Hugging Face) ;
+  `installer/modele.json` et les installeurs le désignent. La 0.3.0 (`base-22-2`) reste en ligne,
+  jamais remplacée. `installation.json` d'un poste déjà installé peut encore citer la 0.3.0.
 - **Cycles clos** : `base-22-1`/`base-22-2` (2026-11-22), `base-24-1`/`-2`/`-3`
   (`base-24-2` et `-3` inutiles, suppressibles).
 

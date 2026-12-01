@@ -257,9 +257,9 @@ class TestModele(Base):
 
     def test_declaration_du_depot(self):
         d = tm.lire_declaration()
-        self.assertEqual(d["sha256"], "97bdc957e980bba98e9c1775e1d10a0f14d9e1c31a9446458ab5b54eb799f41a")
+        self.assertEqual(d["sha256"], "f036c42b9143eb21c3176c71b6ba3069779f5be9b4b4839ea9c2db109a4e5698")
         self.assertEqual(d["taille"], 2783446944)
-        self.assertTrue(d["url"].endswith("/cassini-composition-4b-0.3.0-Q4_K_M.gguf"))
+        self.assertTrue(d["url"].endswith("/cassini-composition-4b-0.4.0-Q4_K_M.gguf"))
         self.assertTrue(d["url"].startswith("https://huggingface.co/KevziFar/cassini-composition-4b-GGUF/"))
 
     def test_declaration_incomplete(self):

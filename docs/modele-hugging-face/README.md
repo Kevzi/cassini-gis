@@ -39,9 +39,9 @@ French request into a sequence of typed commands that the user reviews before an
 
 | Fichier | Contenu |
 |---|---|
-| `cassini-composition-4b-0.3.0-Q4_K_M.gguf` | modèle quantifié Q4_K_M, 2 783 446 944 octets |
+| `cassini-composition-4b-0.4.0-Q4_K_M.gguf` | modèle quantifié Q4_K_M, 2 783 446 944 octets |
 
-SHA-256 : `97bdc957e980bba98e9c1775e1d10a0f14d9e1c31a9446458ab5b54eb799f41a`
+SHA-256 : `f036c42b9143eb21c3176c71b6ba3069779f5be9b4b4839ea9c2db109a4e5698`
 
 Posé dans le dossier `models\` à côté de `cassini.exe`, le noyau le trouve seul. Les installeurs
 de Cassini le téléchargent depuis cette adresse et vérifient cette empreinte.
