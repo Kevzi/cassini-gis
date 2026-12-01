@@ -4,6 +4,7 @@
 //! les schémas JSON (2020-12) en sont engendrés par `schemars`, jamais écrits
 //! à la main. Le registre garde une version à types effacés des commandes.
 
+use crate::error::ErrorReport;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -949,6 +950,22 @@ pub fn prune_defs(schema: &mut Value) {
         defs.into_iter().filter(|(k, _)| kept.contains(k)).collect();
     if !defs.is_empty() {
         map.insert("$defs".into(), Value::Object(defs));
+    }
+}
+
+impl From<&RegistryError> for ErrorReport {
+    fn from(e: &RegistryError) -> Self {
+        ErrorReport {
+            code: e.code().to_string(),
+            message: e.to_string(),
+            step: None,
+        }
+    }
+}
+
+impl From<RegistryError> for ErrorReport {
+    fn from(e: RegistryError) -> Self {
+        ErrorReport::from(&e)
     }
 }
 

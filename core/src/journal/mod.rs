@@ -2367,3 +2367,24 @@ fn resolve_network(params: &mut Value, name: &str, mode: &str) {
         }
     }
 }
+
+impl From<&JournalError> for ErrorReport {
+    fn from(e: &JournalError) -> Self {
+        ErrorReport {
+            code: e.code().to_string(),
+            message: e.to_string(),
+            step: match e {
+                JournalError::Diverged { step, .. } | JournalError::UnreadableLine { step } => {
+                    Some(*step)
+                }
+                _ => None,
+            },
+        }
+    }
+}
+
+impl From<JournalError> for ErrorReport {
+    fn from(e: JournalError) -> Self {
+        ErrorReport::from(&e)
+    }
+}

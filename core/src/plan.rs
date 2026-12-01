@@ -7,6 +7,7 @@
 //! d'un tableau de `Point` peut être `step:<k>.<champ>` vers un `Point` (amendement d'AD-23,
 //! 2026-11-08, ticket 11.22). Cette convention est isolée ici pour pouvoir être remplacée.
 
+use crate::error::ErrorReport;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -637,6 +638,22 @@ fn normalize(node: &Value, root: &Value, depth: usize) -> Value {
                 .collect(),
         ),
         other => other.clone(),
+    }
+}
+
+impl From<&PlanError> for ErrorReport {
+    fn from(e: &PlanError) -> Self {
+        ErrorReport {
+            code: e.code.to_string(),
+            message: e.message.clone(),
+            step: Some(e.step),
+        }
+    }
+}
+
+impl From<PlanError> for ErrorReport {
+    fn from(e: PlanError) -> Self {
+        ErrorReport::from(&e)
     }
 }
 

@@ -2,10 +2,6 @@
 
 use serde::Serialize;
 
-use crate::journal::JournalError;
-use crate::plan::PlanError;
-use crate::registry::RegistryError;
-
 /// Erreur telle qu'elle sort du noyau : code stable `domaine.cause`, message en
 /// français, et numéro d'étape (à partir de 1) quand l'erreur vient d'un plan.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -33,62 +29,11 @@ impl ErrorReport {
     }
 }
 
-impl From<&RegistryError> for ErrorReport {
-    fn from(e: &RegistryError) -> Self {
-        ErrorReport {
-            code: e.code().to_string(),
-            message: e.to_string(),
-            step: None,
-        }
-    }
-}
-
-impl From<RegistryError> for ErrorReport {
-    fn from(e: RegistryError) -> Self {
-        ErrorReport::from(&e)
-    }
-}
-
-impl From<&PlanError> for ErrorReport {
-    fn from(e: &PlanError) -> Self {
-        ErrorReport {
-            code: e.code.to_string(),
-            message: e.message.clone(),
-            step: Some(e.step),
-        }
-    }
-}
-
-impl From<PlanError> for ErrorReport {
-    fn from(e: PlanError) -> Self {
-        ErrorReport::from(&e)
-    }
-}
-
-impl From<&JournalError> for ErrorReport {
-    fn from(e: &JournalError) -> Self {
-        ErrorReport {
-            code: e.code().to_string(),
-            message: e.to_string(),
-            step: match e {
-                JournalError::Diverged { step, .. } | JournalError::UnreadableLine { step } => {
-                    Some(*step)
-                }
-                _ => None,
-            },
-        }
-    }
-}
-
-impl From<JournalError> for ErrorReport {
-    fn from(e: JournalError) -> Self {
-        ErrorReport::from(&e)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    use crate::registry::RegistryError;
 
     use super::*;
 
