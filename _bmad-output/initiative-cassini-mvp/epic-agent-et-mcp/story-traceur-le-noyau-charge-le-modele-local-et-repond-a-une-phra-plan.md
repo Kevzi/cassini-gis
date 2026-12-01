@@ -3,7 +3,7 @@ title: 'Traceur : le noyau charge le modèle local et répond à une phrase, san
 type: 'feature'
 ticket: '1'
 created: '2026-10-17'
-status: 'built'
+status: done
 baseline_revision: 'efa849f9046ac8430ef6a11607d9fc6948ead2f8'
 route: 'full'
 route_source: 'auto'

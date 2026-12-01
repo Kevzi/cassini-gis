@@ -3,7 +3,7 @@ title: "Garde-fou 5.57 : un champ absent d'une couche détaillée de la vue tri�
 type: 'bugfix'
 ticket: '57b'
 created: '2026-11-13'
-status: 'built'
+status: done
 baseline_revision: '99706ed9d24d928925f550cec4c7ae520cab05a7'
 route: 'full'
 route_source: 'auto'

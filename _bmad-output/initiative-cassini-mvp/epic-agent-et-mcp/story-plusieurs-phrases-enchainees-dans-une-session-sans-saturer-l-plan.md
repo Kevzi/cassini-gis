@@ -3,7 +3,7 @@ title: 'Plusieurs phrases enchaînées dans une session sans saturer le contexte
 type: 'bugfix'
 ticket: '18'
 created: '2026-10-24'
-status: 'built'
+status: done
 baseline_revision: 'b0e8548af977d0b72e8fc3fc4b5b4600fe20edb0'
 route: 'full'
 route_source: 'auto'

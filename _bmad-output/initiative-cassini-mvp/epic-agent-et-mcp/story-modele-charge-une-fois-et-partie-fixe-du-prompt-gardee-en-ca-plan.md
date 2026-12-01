@@ -3,7 +3,7 @@ title: 'Modèle chargé une fois et partie fixe du prompt gardée en cache'
 type: 'feature'
 ticket: '12'
 created: '2026-10-18'
-status: 'built'
+status: done
 baseline_revision: '6990f08a7ae0784018077eb95821ce5e56c17817'
 route: 'full'
 route_source: 'auto'

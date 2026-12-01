@@ -3,7 +3,7 @@ title: 'Export à l''échelle sans le mot PDF'
 type: 'feature'
 ticket: '40'
 created: '2026-11-04'
-status: 'built'
+status: done
 baseline_revision: 'b66403dad3845da667419dede812c0ecaee0b110'
 route: 'oneshot'
 route_source: 'auto'

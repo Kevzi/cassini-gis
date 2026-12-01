@@ -3,7 +3,7 @@ title: 'Durée par phrase sous 30 s dans une session QGIS, sur processeur'
 type: 'feature'
 ticket: '19'
 created: '2026-10-24'
-status: 'built'
+status: done
 baseline_revision: '4558c3f09f824af618d976f9539fa6cb70885be4'
 route: 'full'
 route_source: 'auto'

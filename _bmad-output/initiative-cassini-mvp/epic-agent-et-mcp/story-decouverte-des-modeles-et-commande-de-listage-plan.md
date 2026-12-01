@@ -3,7 +3,7 @@ title: 'Découverte des modèles et commande de listage'
 type: 'feature'
 ticket: '2'
 created: '2026-10-17'
-status: 'built'
+status: done
 baseline_revision: '51703a174cc711859bdb4e289b25c6db066dea51'
 route: 'full'
 route_source: 'auto'

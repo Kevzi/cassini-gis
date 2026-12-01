@@ -3,7 +3,7 @@ title: 'Composer un plan : prompt contraint, validation sans reparation'
 type: 'feature'
 ticket: '3'
 created: '2026-10-17'
-status: built
+status: done
 baseline_revision: '253939ef5f4cfdc8ef7960faa3351c05a5e56943'
 route: 'full'
 route_source: 'auto'

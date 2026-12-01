@@ -3,7 +3,7 @@ title: 'Nombre de fils par défaut : cœurs physiques et masque d''affinité, so
 type: 'bugfix'
 ticket: '20'
 created: '2026-10-30'
-status: 'built'
+status: done
 baseline_revision: 'c67a5933c8df522795772b1aa2b6ad4f5f6c8aba'
 route: 'full'
 route_source: 'auto'

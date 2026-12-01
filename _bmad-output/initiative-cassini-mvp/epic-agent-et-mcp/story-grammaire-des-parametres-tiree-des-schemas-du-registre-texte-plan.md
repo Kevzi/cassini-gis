@@ -3,7 +3,7 @@ title: 'Grammaire des paramètres tirée des schémas du registre, textes borné
 type: 'feature'
 ticket: '56'
 created: '2026-11-11'
-status: 'built'
+status: done
 baseline_revision: 'e912a11e58fd112fd3e5c42a522855fb4a326391'
 route: 'full'
 route_source: 'auto'

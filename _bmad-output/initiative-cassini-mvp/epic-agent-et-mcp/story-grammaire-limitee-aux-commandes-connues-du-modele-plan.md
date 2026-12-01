@@ -3,7 +3,7 @@ title: 'Grammaire limitee aux commandes connues du modele'
 type: 'feature'
 ticket: '52'
 created: '2026-11-28'
-status: 'built'
+status: done
 baseline_revision: '92dccd7d913b409542215b4a63a6b8a5843948d8'
 route: 'full'
 route_source: 'auto'

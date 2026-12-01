@@ -3,7 +3,7 @@ title: "Trois familles d'entraînement tirées des ratés de la recette 5.50 : j
 type: 'feature'
 ticket: '58'
 created: '2026-11-13'
-status: 'built'
+status: done
 baseline_revision: '96a1e4e60fb9215895daded1cf3cf0994d0265c5'
 route: 'full'
 route_source: 'auto'

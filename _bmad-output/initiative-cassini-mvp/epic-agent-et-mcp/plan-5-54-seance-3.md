@@ -3,7 +3,7 @@ title: "5.54 séance 3 — plans d'urbanisme à 4 étapes, opérateurs exacts, q
 type: 'feature'
 ticket: '54d'
 created: '2026-11-12'
-status: 'built'
+status: done
 baseline_revision: '51370b1cb5282c1c488e4d39f8bd8121e6f2eaaf'
 route: 'full'
 route_source: 'pinned'

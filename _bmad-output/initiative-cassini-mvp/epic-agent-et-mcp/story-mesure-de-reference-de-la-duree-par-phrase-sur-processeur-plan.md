@@ -3,7 +3,7 @@ title: 'Mesure de référence de la durée par phrase sur processeur'
 type: 'chore'
 ticket: '11'
 created: '2026-10-17'
-status: 'built'
+status: done
 baseline_revision: 'd9de48e9b307049ef0980caea903c355ccddf224'
 route: 'full'
 route_source: 'auto'

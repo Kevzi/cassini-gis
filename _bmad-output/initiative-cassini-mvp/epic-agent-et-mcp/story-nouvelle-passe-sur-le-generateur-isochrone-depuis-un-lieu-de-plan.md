@@ -3,7 +3,7 @@ title: 'Nouvelle passe sur le generateur, tache A : isochrone depuis un lieu de 
 type: 'feature'
 ticket: '17'
 created: '2026-10-23'
-status: 'built'
+status: done
 baseline_revision: '4ff027d2733dfd629472a23675ffb7010ff9937f'
 route: 'full'
 route_source: 'auto'

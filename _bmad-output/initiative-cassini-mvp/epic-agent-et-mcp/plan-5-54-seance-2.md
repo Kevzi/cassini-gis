@@ -3,7 +3,7 @@ title: "5.54 séance 2 — refus moins réflexes, contraste ligne de vue/recoupe
 type: 'feature'
 ticket: '54c'
 created: '2026-11-12'
-status: 'built'
+status: done
 baseline_revision: '4fc3fe33cd31f6f7e9e9c3f8962c7bc1f0f66663'
 route: 'full'
 route_source: 'auto'

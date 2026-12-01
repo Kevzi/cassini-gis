@@ -127,3 +127,18 @@ Décision humaine : aucune pour l'instant ; le propriétaire peut l'emporter sur
 3. **Ménage :** un seul ticket pour `families.rs`, `serve.rs` et la doc d'entraînement, ou un par fichier ? (taille de séance, CLAUDE.md §8.)
 4. **Entrées 5.1 à 5.5 :** pourquoi leurs baselines n'existent plus (réécriture d'historique ?). Si c'est voulu, leurs plans sont la seule trace ; faut-il les clore sans diff ?
 5. **Sous-agents de relecture bloqués :** le crochet qui réécrit les appels `Agent` (plans 5.45 et 5.48) est-il toujours actif ? Cela décide si A5 est faisable.
+
+## Suivi au 2026-12-01
+
+| Action | État | Source |
+|---|---|---|
+| A1 découper `families.rs` | Faite : dix-sept modules par thème et dix modules de tests | commit `e2caf98`, `training/src/families/` |
+| A2 second ticket de ménage | Fait : 5.63 « Refactor sweep 2 », encore `built` | `tickets.toml` |
+| A3 plans orphelins | Faite : `tickets.py status` ne signale plus aucun plan orphelin pour cet epic | `status epic-agent-et-mcp` |
+| A4 recette du gros projet avec le modèle installé | **Ouverte** : 5.50 reste `built` | — |
+| A5 relecture `thorough` de rattrapage de 5.43, 5.51 et 5.60 | **Ouverte** : ces trois tickets restent `built` | — |
+| A6 tri des entrées de `deferred-work.md` sans statut | **Ouverte** | `deferred-work.md` |
+| A7 `/training` dans CLAUDE.md §9 | Faite | `CLAUDE.md` §9 |
+| A8 recette Gemini CLI | **Réserve acceptée** : la recette Antigravity n'est pas prouvée, donc la recette Gemini n'est pas déclarée remplacée ; reprise quand le quota le permet, déjà reportée | `deferred-work.md` l. 551-553 |
+
+Passés à `done` le 2026-12-01 : tous les tickets `built` sauf 5.43, 5.50, 5.51, 5.60 (actions A4, A5 ouvertes) et 5.63 (non construit). Verdict inchangé.

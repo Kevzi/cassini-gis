@@ -3,7 +3,7 @@ title: "5.54 lot 2 — familles du jeu de la première séance continue"
 type: 'feature'
 ticket: '54b'
 created: '2026-11-11'
-status: 'built'
+status: done
 baseline_revision: '0043f36b41798e0febe2d31ca38f2d91630c493f'
 route: 'full'
 route_source: 'auto'

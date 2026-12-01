@@ -3,7 +3,7 @@ title: 'Générateur : gros projets de 20 à 60 couches rendus par la vue du noy
 type: 'feature'
 ticket: '47'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: '7d5667c58e0e5d1bcf0e3c6c61528ae9246496ae'
 route: 'full'
 route_source: 'auto'

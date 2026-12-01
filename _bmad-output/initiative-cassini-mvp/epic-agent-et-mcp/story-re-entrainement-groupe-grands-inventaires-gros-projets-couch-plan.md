@@ -3,7 +3,7 @@ title: 'Ré-entraînement groupé : grands inventaires, gros projets, couches pr
 type: 'feature'
 ticket: '49'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: 'd0d2f522d7737ba1bc2502b5e4c22caa0249c6c4'
 route: 'oneshot'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: 'Accélération par carte graphique dans le noyau livré, avec repli sur 
 type: 'feature'
 ticket: '21'
 created: '2026-10-30'
-status: 'built'
+status: done
 baseline_revision: 'b406ee5834ab5d889267a9d57f7f410b72446388'
 route: 'full'
 route_source: 'auto'

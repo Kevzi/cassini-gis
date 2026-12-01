@@ -3,7 +3,7 @@ title: "Un relais connecté juste avant la fermeture reçoit l'adieu"
 type: 'bugfix'
 ticket: '42'
 created: '2026-11-06'
-status: 'built'
+status: done
 baseline_revision: 'b30280996e5112d79f6be6e130b54b407db4fd63'
 route: 'oneshot'
 route_source: 'auto'

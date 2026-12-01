@@ -3,7 +3,7 @@ title: "Ajustement continu : l'entraînement repart de l'adaptateur du modèle i
 type: 'feature'
 ticket: '54'
 created: '2026-11-11'
-status: 'built'
+status: done
 baseline_revision: '8b94aaa1e7ee70b55a544bd85574ad47361535d7'
 route: 'full'
 route_source: 'auto'

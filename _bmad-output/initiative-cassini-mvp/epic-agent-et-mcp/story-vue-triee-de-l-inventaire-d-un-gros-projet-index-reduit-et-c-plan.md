@@ -3,7 +3,7 @@ title: "Vue triée de l'inventaire d'un gros projet : index réduit et couches d
 type: 'feature'
 ticket: '46'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: '1b3ea90ef448b6eda8dd2635211b95ce847f904d'
 route: 'full'
 route_source: 'auto'

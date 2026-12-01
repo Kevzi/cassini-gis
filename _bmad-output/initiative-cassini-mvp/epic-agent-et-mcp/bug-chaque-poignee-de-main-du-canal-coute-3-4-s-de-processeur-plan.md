@@ -3,7 +3,7 @@ title: 'Un message du canal, une seule écriture'
 type: 'bugfix'
 ticket: '44'
 created: '2026-11-06'
-status: 'built'
+status: done
 baseline_revision: '7cda98bdaab818d38eb91ac7c1f2c82e31f6b95c'
 route: 'oneshot'
 route_source: 'auto'

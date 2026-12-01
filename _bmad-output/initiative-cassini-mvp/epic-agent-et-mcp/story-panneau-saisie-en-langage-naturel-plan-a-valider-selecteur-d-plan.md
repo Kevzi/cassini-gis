@@ -3,7 +3,7 @@ title: 'Panneau : saisie en langage naturel, plan a valider'
 type: 'feature'
 ticket: '6'
 created: '2026-10-18'
-status: 'built'
+status: done
 baseline_revision: '300ac5ee346d06b22abcf22b71e4189a61c9fb68'
 route: 'full'
 route_source: 'auto'

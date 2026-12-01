@@ -3,7 +3,7 @@ title: "Recette QGIS d'Annecy portée à 20 phrases (barre 16/20)"
 type: 'feature'
 ticket: '45'
 created: '2026-11-10'
-status: 'built'
+status: done
 baseline_revision: '1b3ea90ef448b6eda8dd2635211b95ce847f904d'
 route: 'full'
 route_source: 'auto'

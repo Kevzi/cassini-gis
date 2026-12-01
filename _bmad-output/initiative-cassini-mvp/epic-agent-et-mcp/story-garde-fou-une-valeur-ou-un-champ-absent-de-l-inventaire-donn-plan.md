@@ -3,7 +3,7 @@ title: "Garde-fou : une valeur ou un champ absent de l'inventaire donne une ques
 type: 'feature'
 ticket: '57'
 created: '2026-11-12'
-status: 'built'
+status: done
 baseline_revision: 'b20058dba1420a7bc2cb1f2199c9b70921297c22'
 route: 'full'
 route_source: 'pinned'

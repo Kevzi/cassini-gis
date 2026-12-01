@@ -3,7 +3,7 @@ title: 'Clarification : poser une question au lieu de deviner'
 type: 'feature'
 ticket: '5'
 created: '2026-10-17'
-status: 'built'
+status: done
 baseline_revision: '1e100c98d9af001052701825169a41bfc74d674a'
 route: 'full'
 route_source: 'auto'

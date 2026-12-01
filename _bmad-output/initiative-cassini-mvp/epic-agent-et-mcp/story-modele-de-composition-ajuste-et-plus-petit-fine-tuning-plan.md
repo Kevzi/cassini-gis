@@ -3,7 +3,7 @@ title: 'Modele ajuste, tache 1 : jeu d exemples engendre et jeu tenu a l ecart'
 type: 'feature'
 ticket: '10'
 created: '2026-10-22'
-status: 'built'
+status: done
 baseline_revision: '26b9383c8920eaf31cd88409b60c39ee1809a001'
 route: 'full'
 route_source: 'auto'

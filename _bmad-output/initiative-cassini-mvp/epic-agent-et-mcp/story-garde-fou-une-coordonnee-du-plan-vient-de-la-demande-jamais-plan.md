@@ -3,7 +3,7 @@ title: 'Garde-fou : une coordonnée du plan vient de la demande, jamais du modè
 type: 'feature'
 ticket: '16'
 created: '2026-10-23'
-status: 'built'
+status: done
 baseline_revision: '921a7c772a5fbf9157cb1319d07f712fc75d0a5f'
 route: 'full'
 route_source: 'auto'

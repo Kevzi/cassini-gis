@@ -3,7 +3,7 @@ title: 'Barre de mesure par commande, phrases écrites à la main (livrable 1 de
 type: 'feature'
 ticket: '53'
 created: '2026-11-11'
-status: 'built'
+status: done
 baseline_revision: 'f574fff4ce59c2589b52531b73cb013283bcd195'
 route: 'full'
 route_source: 'auto'

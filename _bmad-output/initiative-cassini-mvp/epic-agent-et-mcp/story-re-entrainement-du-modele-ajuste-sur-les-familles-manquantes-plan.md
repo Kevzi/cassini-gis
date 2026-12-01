@@ -3,7 +3,7 @@ title: 'Re-entrainement, tache A : familles manquantes et tour de redemande dans
 type: 'feature'
 ticket: '15'
 created: '2026-10-23'
-status: 'built'
+status: done
 baseline_revision: '401eba1ec109142b902ce19e5f803115761ad0a7'
 route: 'full'
 route_source: 'auto'

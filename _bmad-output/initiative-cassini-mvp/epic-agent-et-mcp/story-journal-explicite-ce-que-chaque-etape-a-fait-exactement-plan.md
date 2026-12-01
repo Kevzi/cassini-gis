@@ -3,7 +3,7 @@ title: 'Journal explicite : ce que chaque etape a fait exactement'
 type: 'feature'
 ticket: '13'
 created: '2026-10-22'
-status: 'built'
+status: done
 baseline_revision: '846a5744723cca6187a191b73b31d91dfa03d2f3'
 route: 'full'
 route_source: 'auto'

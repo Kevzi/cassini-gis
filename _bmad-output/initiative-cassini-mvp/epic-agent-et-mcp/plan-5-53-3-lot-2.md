@@ -3,7 +3,7 @@ title: 'echelle_utm_reel et terrain_reel portées à 40-50 phrases écrites à l
 type: 'feature'
 ticket: '53d' # livrable de 5.53, plan rattaché à story-barre-de-mesure-par-commande-phrases-ecrites-a-la-main-plan.md
 created: '2026-11-11'
-status: 'built'
+status: done
 baseline_revision: '9ad0716d1a7d3297a345181b029addf47163bc4a'
 route: 'full'
 route_source: 'auto'

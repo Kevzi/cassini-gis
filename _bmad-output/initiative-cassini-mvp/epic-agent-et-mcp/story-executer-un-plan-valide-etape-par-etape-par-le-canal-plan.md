@@ -3,7 +3,7 @@ title: 'Executer un plan valide etape par etape par le canal'
 type: 'feature'
 ticket: '4'
 created: '2026-10-17'
-status: 'built'
+status: done
 baseline_revision: '9846ce9ca22927be472b6e99f68afe4198d848e1'
 route: 'full'
 route_source: 'auto'
