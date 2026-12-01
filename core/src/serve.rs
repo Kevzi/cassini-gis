@@ -78,11 +78,7 @@ impl RpcError {
     }
 
     fn coded(code: &str, message: String) -> Self {
-        RpcError::business(ErrorReport {
-            code: code.to_string(),
-            message,
-            step: None,
-        })
+        RpcError::business(ErrorReport::new(code, message))
     }
 }
 

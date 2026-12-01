@@ -17,6 +17,15 @@ pub struct ErrorReport {
 }
 
 impl ErrorReport {
+    /// Erreur sans étape, à partir d'un code et d'un message.
+    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+        ErrorReport {
+            code: code.into(),
+            message: message.into(),
+            step: None,
+        }
+    }
+
     /// Rattache l'erreur à une étape d'un plan.
     pub fn at_step(mut self, step: usize) -> Self {
         self.step = Some(step);

@@ -135,11 +135,7 @@ pub fn run_program(
     let registry = match program.registry() {
         Ok(registry) => registry,
         Err(e) => {
-            let report = ErrorReport {
-                code: e.code().to_string(),
-                message: e.to_string(),
-                step: None,
-            };
+            let report = ErrorReport::new(e.code(), e.to_string());
             let _ = writeln!(
                 err,
                 "{}",
@@ -220,11 +216,10 @@ fn serve(
     {
         Ok(()) => 0,
         Err(e) => {
-            let report = ErrorReport {
-                code: "serve.io".to_string(),
-                message: format!("Le canal est interrompu (détail technique : {}).", e.kind()),
-                step: None,
-            };
+            let report = ErrorReport::new(
+                "serve.io",
+                format!("Le canal est interrompu (détail technique : {}).", e.kind()),
+            );
             let _ = writeln!(
                 err,
                 "{}",
@@ -583,11 +578,7 @@ fn resolve_model(path: &Path) -> Result<ChosenModel, ErrorReport> {
 }
 
 fn report(code: &str, message: String) -> ErrorReport {
-    ErrorReport {
-        code: code.to_string(),
-        message,
-        step: None,
-    }
+    ErrorReport::new(code, message)
 }
 
 /// Remplace dans le message chaque chemin de `hidden` par son substitut, le plus précis
@@ -684,11 +675,10 @@ fn model_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
                 return 1;
             }
             if done.truncated {
-                let report = ErrorReport {
-                    code: "ai.truncated".to_string(),
-                    message: "La réponse a été coupée avant la fin.".to_string(),
-                    step: None,
-                };
+                let report = ErrorReport::new(
+                    "ai.truncated",
+                    "La réponse a été coupée avant la fin.".to_string(),
+                );
                 let _ = writeln!(
                     err,
                     "{}",
@@ -699,11 +689,7 @@ fn model_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
             0
         }
         Err(e) => {
-            let report = ErrorReport {
-                code: e.code().to_string(),
-                message: e.to_string(),
-                step: None,
-            };
+            let report = ErrorReport::new(e.code(), e.to_string());
             let _ = writeln!(
                 err,
                 "{}",
@@ -716,11 +702,7 @@ fn model_check(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32
 
 /// Écrit une erreur typée sur `err` et rend le code de sortie 1.
 fn fail(err: &mut dyn Write, code: &str, message: String) -> i32 {
-    let report = ErrorReport {
-        code: code.to_string(),
-        message,
-        step: None,
-    };
+    let report = ErrorReport::new(code, message);
     let _ = writeln!(
         err,
         "{}",
