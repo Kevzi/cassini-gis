@@ -103,7 +103,7 @@ Proposés, non appliqués.
 | # | Action | Constats | Propriétaire |
 |---|---|---|---|
 | A1 | **Fait le 2026-12-01.** F16 : borne de 16 Mo par ligne sur `serve`, ligne trop longue écartée avec une erreur `-32600` (`core/src/serve.rs`, test `oversized_line_is_replaced_and_next_line_survives`). F15 tranché : un journal reçu se rejoue avec avertissement, jamais refusé, car il ne porte que des commandes du registre, validées par schéma, et la chaîne par empreinte (`journal_chain`) met la session en lecture seule s'il est cassé | F15, F16 | Fait |
-| A2 | Réconcilier la spec : énoncé de R4 contre `--project` facultatif, forme unique de référence entre étapes, règle 9 de la documentation | F21, F22 | Propriétaire, `bmad-architecture` |
+| A2 | **Fait le 2026-12-01.** F21 : la garantie de journal vaut pour toute exécution dans un projet, sans `--project` rien n'est écrit (CLAUDE.md §4). F22 : `step:k` seule forme écrite, `out:k.n` forme interne du journal (règle 9 de `docs/regle-de-redaction-des-commandes.md`) | F21, F22 | Fait |
 | A3 | Relecture `thorough` de rattrapage sur 2.11 : **faite le 2026-11-30**, voir « Rattrapage de 2.11 ». Reste à décider les correctifs C1 et C2 | N1 | Fait ; correctifs : Dev |
 | A4 | Prochain balayage : mutualiser le projet de test et `canonical` de test, `ErrorReport` unique, découper `journal/mod.rs` (2 369) et `registry.rs` (1 248), sortir `error` du cycle | F7–F10, N5 | Dev |
 | A5 | Confirmer le champ de sortie élargi du programme officiel et les reports de 2.13 | N2, N3 | Propriétaire |

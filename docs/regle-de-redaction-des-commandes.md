@@ -39,9 +39,10 @@ Les règles 1 et 2 sont **contrôlées** par `Registry::check_contract()`
    et filtres en trop sont la première cause d'erreur.
 8. **Descriptions en français et en anglais.** La mesure porte sur des phrases
    françaises : l'anglais n'est pas établi.
-9. **La référence entre étapes `step:k` est provisoire.** Elle sert pour démarrer ;
-   prévoir de la remplacer (par exemple un nom donné à chaque sortie) et de
-   re-mesurer.
+9. **Une seule forme de référence entre étapes : `step:k`.** C'est la seule que le
+   modèle écrit et que le plan affiche. Le journal la traduit en repère `out:k.n`
+   (AD-11) : forme interne, jamais écrite par le modèle ni par l'utilisateur. Ce
+   n'est plus « provisoire » (réconciliation du 2026-12-01).
 10. **Unités.** 500 m et 0,5 km ne donnent pas le même plan pour un comparateur
     strict. Le harnais de mesure de l'epic 8 ramène m et km en mètres, s et min
     en secondes avant de comparer (`canonical`, entrée 8.3) ; le noyau, lui, ne

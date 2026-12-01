@@ -180,8 +180,10 @@ Chaque fonction est une commande unique, décrite une seule fois :
 L'extension QGIS, la CLI, l'agent local et le serveur MCP appellent **les mêmes
 commandes**. Aucune fonction ne doit exister ailleurs que dans le registre.
 
-Chaque exécution est journalisée dans un journal Cassini écrit à côté du projet
-QGIS, pour pouvoir être rejouée (reproductibilité).
+Chaque exécution faite dans un projet est journalisée dans un journal Cassini écrit
+à côté du projet QGIS, pour pouvoir être rejouée (reproductibilité). Sans projet
+(`cassini run` sans `--project`), il n'y a rien à côté de quoi écrire : rien n'est
+journalisé.
 
 ## 5. Données : apportées par l'utilisateur
 
