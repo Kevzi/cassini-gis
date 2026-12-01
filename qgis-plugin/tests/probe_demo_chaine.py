@@ -47,6 +47,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "windows" if sys.platform == "win32" el
 
 import demo_chaine_verdict as chain  # noqa: E402
 import demo_verdict  # noqa: E402
+import probe_copies  # noqa: E402
 
 # Point réel du MNT d'Annecy (mnt-74-25m.tif, EPSG:2154) : Mont Veyrier, altitude 797 m au MNT.
 PHRASE = (
@@ -81,9 +82,8 @@ CORE = core_path()
 if os.environ.get("CASSINI_PROBE_PATH"):
     os.environ["PATH"] = os.environ["CASSINI_PROBE_PATH"] + os.pathsep + os.environ.get("PATH", "")
 
-stem, ext = os.path.splitext(ORIGINAL)
-PROJECT = "%s-demo-%s%s" % (stem, time.strftime("%Y%m%d-%H%M%S"), ext)
-shutil.copyfile(ORIGINAL, PROJECT)
+# Les copies des lancements précédents sont supprimées ; la dernière reste (son PDF se regarde).
+PROJECT = probe_copies.fresh_copy(ORIGINAL, "demo")
 OUTPUT_DIR = os.path.splitext(PROJECT)[0] + ".cassini"
 print("projet copié : %s" % PROJECT, flush=True)
 

@@ -86,6 +86,7 @@ sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "windows" if sys.platform == "win32" else "offscreen")
 
 import demo_verdict  # noqa: E402
+import probe_copies  # noqa: E402
 
 PHRASE = (
     "Trouve les parcelles constructibles du PLU à moins de 500 m d'une gare à "
@@ -208,9 +209,7 @@ if ORIGINAL:
     # Le projet donné n'est jamais écrit : la sonde travaille sur une copie posée à côté (chemins
     # relatifs gardés), sinon son journal s'accumulerait d'un essai à l'autre à côté du vrai projet
     # et le rejeu rejouerait des étapes de projets d'hier (comme `probe_demo_chaine.py`).
-    _stem, _ext = os.path.splitext(ORIGINAL)
-    PROJECT = "%s-demo-%s%s" % (_stem, time.strftime("%Y%m%d-%H%M%S"), _ext)
-    shutil.copyfile(ORIGINAL, PROJECT)
+    PROJECT = probe_copies.fresh_copy(ORIGINAL, "demo")  # les copies précédentes sont supprimées
     if not project.read(PROJECT):
         sys.exit("projet illisible : %s" % PROJECT)
 else:

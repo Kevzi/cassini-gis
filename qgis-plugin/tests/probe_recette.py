@@ -51,6 +51,7 @@ sys.path.insert(0, os.path.join(ROOT, "qgis-plugin", "cassini_qgis"))
 sys.path.insert(0, HERE)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import probe_copies  # noqa: E402
 import recette_verdict as rv  # noqa: E402
 
 GIVE_UP_MS = 90 * 60 * 1000
@@ -78,9 +79,8 @@ if os.environ.get("CASSINI_PROBE_PATH"):
     os.environ["PATH"] = os.environ["CASSINI_PROBE_PATH"] + os.pathsep + os.environ.get("PATH", "")
 
 ORIGINAL = os.path.abspath(sys.argv[1])
-stem, ext = os.path.splitext(ORIGINAL)
-PROJECT = "%s-recette-%s%s" % (stem, time.strftime("%Y%m%d-%H%M%S"), ext)
-shutil.copyfile(ORIGINAL, PROJECT)
+# Les copies des lancements précédents sont supprimées ; la dernière reste (son PDF se regarde).
+PROJECT = probe_copies.fresh_copy(ORIGINAL, "recette")
 with open(sys.argv[2], encoding="utf-8") as f:
     PHRASES_TEXT = f.read()
 
