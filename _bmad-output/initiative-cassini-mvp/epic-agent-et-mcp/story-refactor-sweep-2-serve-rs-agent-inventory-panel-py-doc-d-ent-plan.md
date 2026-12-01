@@ -3,7 +3,7 @@ title: 'Refactor sweep 2 : serve.rs, agent_inventory, panel.py, doc d entraineme
 type: 'refactor'
 ticket: '63'
 created: '2026-11-29'
-status: 'built'
+status: done
 baseline_revision: 'e2caf9885f4c93779e27fb7a27247d4f6d619b93'
 route: 'full'
 route_source: 'auto'
