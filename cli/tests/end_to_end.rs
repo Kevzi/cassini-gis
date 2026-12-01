@@ -4,6 +4,9 @@
 //! Les commandes `test.*` n'existent pas dans le binaire : la suite emploie
 //! `system.about`. Les entrées et sorties de fichiers sont couvertes dans `core`.
 
+#[path = "support/projet.rs"]
+mod projet;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -14,14 +17,8 @@ const BIN: &str = env!("CARGO_BIN_EXE_cassini");
 
 /// Projet de test : (dossier, chemin du projet, journal à côté du projet).
 fn temp_project() -> (PathBuf, String, PathBuf) {
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "cassini-e2e-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let project = dir.join("p.qgz").to_string_lossy().replace('\\', "/");
+    let dir = projet::temp_dir("cassini-e2e");
+    let project = projet::project_in(&dir);
     let journal = dir.join("p.cassini").join("journal.jsonl");
     (dir, project, journal)
 }

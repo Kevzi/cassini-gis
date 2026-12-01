@@ -6,6 +6,8 @@
 
 #[path = "support/mcp_client.rs"]
 mod mcp_client;
+#[path = "support/projet.rs"]
+mod projet;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -16,24 +18,9 @@ use serde_json::{json, Value};
 
 const BIN: &str = env!("CARGO_BIN_EXE_cassini");
 
-/// Forme canonique : JSON relu, clés triées à tous les niveaux, sans espace.
+/// Forme canonique : celle du noyau (clés triées à tous les niveaux), en texte.
 fn canonical(value: &Value) -> String {
-    match value {
-        Value::Object(map) => {
-            let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort();
-            let fields: Vec<String> = keys
-                .into_iter()
-                .map(|k| format!("{}:{}", json!(k), canonical(&map[k])))
-                .collect();
-            format!("{{{}}}", fields.join(","))
-        }
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(canonical).collect();
-            format!("[{}]", items.join(","))
-        }
-        other => other.to_string(),
-    }
+    cassini_core::journal::canonical(value).to_string()
 }
 
 /// Copie où un chemin sous le dossier du projet de test devient `<projet>/…` : chaque point
@@ -63,13 +50,7 @@ fn models_dir() -> String {
 }
 
 fn temp_project(label: &str) -> (PathBuf, String) {
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "cassini-parity-{label}-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = projet::temp_dir(&format!("cassini-parity-{label}"));
     // Les MNT et les CSV de la recette, pour les exemples des commandes qui lisent un fichier.
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures");
     for name in [
@@ -80,7 +61,7 @@ fn temp_project(label: &str) -> (PathBuf, String) {
     ] {
         std::fs::copy(fixtures.join(name), dir.join(name)).unwrap();
     }
-    let project = dir.join("p.qgz").to_string_lossy().replace('\\', "/");
+    let project = projet::project_in(&dir);
     (dir, project)
 }
 

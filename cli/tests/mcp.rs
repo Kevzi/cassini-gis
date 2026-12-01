@@ -3,6 +3,8 @@
 
 #[path = "support/mcp_client.rs"]
 mod mcp_client;
+#[path = "support/projet.rs"]
+mod projet;
 #[path = "support/qgis_session.rs"]
 mod qgis_session;
 #[path = "support/reseau.rs"]
@@ -27,14 +29,8 @@ fn tool_name(id: &str) -> String {
 }
 
 fn temp_project() -> (PathBuf, String) {
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let dir = std::env::temp_dir().join(format!(
-        "cassini-mcp-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    let project = dir.join("p.qgz").to_string_lossy().replace('\\', "/");
+    let dir = projet::temp_dir("cassini-mcp");
+    let project = projet::project_in(&dir);
     (dir, project)
 }
 
