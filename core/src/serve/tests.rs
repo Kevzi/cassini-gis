@@ -3819,3 +3819,258 @@ fn a_graduated_style_dictates_one_set_style_over_the_channel() {
     assert!(!journal[0].to_string().contains("orders"));
     c.close().1.unwrap();
 }
+
+// ---- Canal des ordres : réponse mal formée, code d'extension, annulation non écrite ----
+
+#[test]
+fn the_cancel_grace_is_five_seconds() {
+    assert_eq!(CANCEL_GRACE, Duration::from_secs(5));
+}
+
+#[test]
+fn only_a_well_formed_qgis_code_is_an_extension_code() {
+    assert!(is_extension_code("qgis.layer_missing"));
+    assert!(is_extension_code("qgis.gesture_failed"));
+    assert!(is_extension_code("qgis.a1"));
+    assert!(is_extension_code(&format!("qgis.{}", "a".repeat(59))));
+    assert!(!is_extension_code(&format!("qgis.{}", "a".repeat(60))));
+    for bad in [
+        "",
+        "qgis.",
+        "qgis.1a",
+        "qgis._a",
+        "qgis.Abc",
+        "qgis.a-b",
+        "qgis.a.b",
+        "registry.cancelled",
+        "session.busy",
+        "order.failed",
+        "Qgis.a",
+    ] {
+        assert!(!is_extension_code(bad), "{bad}");
+    }
+}
+
+#[test]
+fn an_answer_naming_the_order_without_an_outcome_settles_the_step() {
+    let mut c = Client::start(CANCEL_GRACE);
+    c.hello();
+    let malformed = [
+        json!({"jsonrpc":"2.0","id":"core-1","error":"boom"}),
+        json!({"jsonrpc":"2.0","id":"core-2"}),
+        json!({"jsonrpc":"2.0","id":"core-3","result":{"ok":true},"error":{"code":1}}),
+    ];
+    for (i, answer) in malformed.into_iter().enumerate() {
+        let n = i as u64 + 1;
+        c.run(n + 1, "test.render");
+        c.send(answer);
+        let done = c.recv();
+        assert_eq!(done["id"], n + 1);
+        assert_eq!(code_of(&done), "order.malformed_reply");
+        assert_eq!(c.journal()[i]["error"], "order.malformed_reply");
+    }
+    // `method` n'est pas un texte : la ligne reste une réponse sans issue valide.
+    c.run(8, "test.render");
+    c.send(json!({"jsonrpc":"2.0","id":"core-4","method":5}));
+    let done = c.recv();
+    assert_eq!(done["id"], 8);
+    assert_eq!(code_of(&done), "order.malformed_reply");
+    // L'exécutant est libéré : la commande suivante passe.
+    c.run(9, "test.fixed");
+    c.send(reply_ok("core-5"));
+    assert_eq!(c.recv()["result"], json!({"ok": true}));
+    c.close().1.unwrap();
+}
+
+#[test]
+fn a_real_request_or_an_answer_to_another_id_does_not_settle_the_step() {
+    let mut c = Client::start(CANCEL_GRACE);
+    c.hello();
+    c.run(2, "test.render");
+    // Une vraie requête portant l'id de l'ordre garde sa méthode : elle ne solde rien.
+    c.send(json!({"jsonrpc":"2.0","id":"core-1","method":"nope"}));
+    let refused = c.recv();
+    assert_eq!(refused["error"]["code"], -32601);
+    // Une mauvaise réponse à un autre id est ignorée.
+    c.send(json!({"jsonrpc":"2.0","id":"core-99","error":"boom"}));
+    let ignored = c.recv();
+    assert_eq!(ignored["id"], "core-99");
+    assert!(ignored.get("error").is_some());
+    c.assert_silent();
+    // L'ordre reste en attente et répondable.
+    c.send(reply_ok("core-1"));
+    let done = c.recv();
+    assert_eq!(done["id"], 2);
+    assert_eq!(done["result"], json!({"ok": true}));
+    c.close().1.unwrap();
+}
+
+#[test]
+fn a_malformed_answer_after_a_cancel_leaves_the_outcome_cancelled() {
+    let mut c = Client::start(CANCEL_GRACE);
+    c.hello();
+    c.run(2, "test.render");
+    c.send(json!({"jsonrpc":"2.0","id":3,"method":"request.cancel","params":{"id":2}}));
+    c.recv();
+    c.recv();
+    c.send(json!({"jsonrpc":"2.0","id":"core-1","error":"boom"}));
+    let done = c.recv();
+    assert_eq!(done["id"], 2);
+    assert_eq!(code_of(&done), "registry.cancelled");
+    assert_eq!(c.journal()[0]["cancelled"], true);
+    c.close().1.unwrap();
+}
+
+#[test]
+fn an_extension_code_outside_the_qgis_domain_becomes_order_failed() {
+    let mut c = Client::start(CANCEL_GRACE);
+    c.hello();
+    let long = format!("qgis.{}", "a".repeat(200));
+    let cases = [
+        "registry.cancelled".to_string(),
+        "session.busy".to_string(),
+        String::new(),
+        long.clone(),
+    ];
+    for (i, code) in cases.iter().enumerate() {
+        let n = i as u64 + 1;
+        c.run(n + 1, "test.render");
+        c.send(
+            json!({"jsonrpc":"2.0","id":format!("core-{n}"),"error":{"code":-32000,
+                "message":"Raté.","data":{"code":code,"message":"Raté."}}}),
+        );
+        let done = c.recv();
+        assert_eq!(done["id"], n + 1);
+        assert_eq!(code_of(&done), "order.failed", "{code}");
+        let message = done["error"]["data"]["message"].as_str().unwrap();
+        let shown: String = code.chars().take(200).collect();
+        assert!(message.contains(&format!("« {shown} »")), "{message}");
+        assert!(!message.contains(&long));
+        assert_eq!(c.journal()[i]["error"], "order.failed");
+    }
+    // Un code qui n'est pas un texte, puis une erreur sans `data`.
+    c.run(7, "test.render");
+    c.send(json!({"jsonrpc":"2.0","id":"core-5","error":{"code":-32000,
+            "message":"Raté.","data":{"code":42,"message":"Raté."}}}));
+    let done = c.recv();
+    assert_eq!(code_of(&done), "order.failed");
+    assert!(done["error"]["data"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("« 42 »"));
+    c.run(8, "test.render");
+    c.send(json!({"jsonrpc":"2.0","id":"core-6","error":{"code":-32000,"message":"Nu."}}));
+    let done = c.recv();
+    assert_eq!(code_of(&done), "order.failed");
+    let message = done["error"]["data"]["message"].as_str().unwrap();
+    assert_eq!(message, "Nu.");
+    assert!(!message.contains("code reçu"));
+    // Un code conforme garde sa forme.
+    c.run(9, "test.render");
+    c.send(json!({"jsonrpc":"2.0","id":"core-7","error":{"code":-32000,
+            "message":"Raté.","data":{"code":"qgis.gesture_failed","message":"Raté."}}}));
+    assert_eq!(code_of(&c.recv()), "qgis.gesture_failed");
+    c.close().1.unwrap();
+}
+
+#[test]
+fn a_cancel_that_cannot_be_written_is_not_armed() {
+    /// Écrit tout, sauf la notification `request.cancel` envoyée à l'extension. Découpe les
+    /// lignes elle-même : aucune hypothèse sur le nombre de lignes par `write`.
+    struct RefusesTheCancel {
+        written: mpsc::Sender<Value>,
+        buf: Vec<u8>,
+    }
+    impl Write for RefusesTheCancel {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.buf.extend_from_slice(bytes);
+            while let Some(end) = self.buf.iter().position(|b| *b == b'\n') {
+                let line: Vec<u8> = self.buf.drain(..=end).collect();
+                let message: Value = serde_json::from_slice(&line).unwrap();
+                if message["method"] == "request.cancel" {
+                    return Err(io::ErrorKind::BrokenPipe.into());
+                }
+                let _ = self.written.send(message);
+            }
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let dir = temp_dir();
+    let project = project_in(&dir);
+    let (written, seen) = mpsc::channel();
+    let (done_tx, done) = mpsc::channel();
+    let (to, in_rx) = mpsc::channel();
+    for line in [
+        json!({"jsonrpc":"2.0","id":1,"method":"session.hello",
+            "params":{"protocol_version":2,"commands":["test.render"],"project":project}}),
+        json!({"jsonrpc":"2.0","id":2,"method":"command.run",
+            "params":{"command":"test.render","params":{"layer":"l"}}}),
+        json!({"jsonrpc":"2.0","id":3,"method":"request.cancel","params":{"id":2}}),
+    ] {
+        to.send(line.to_string()).unwrap();
+    }
+    let server = std::thread::spawn(move || {
+        let registry = scripted_registry();
+        let reader = ChanReader {
+            rx: in_rx,
+            buf: Vec::new(),
+            pos: 0,
+        };
+        let out = RefusesTheCancel {
+            written,
+            buf: Vec::new(),
+        };
+        let result = serve_with(
+            &registry,
+            None,
+            None,
+            reader,
+            out,
+            CANCEL_GRACE,
+            APPROVE_TIMEOUT,
+        );
+        let _ = done_tx.send(result.is_err());
+    });
+    // L'entrée reste ouverte : l'étape doit se solder d'elle-même (journal écrit) et bien avant la
+    // grâce, ce que seule la sortie de haut de boucle sur la panne tenue permet. Attente bornée.
+    let journal = dir.join("p.cassini/journal.jsonl");
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !std::fs::read_to_string(&journal).is_ok_and(|t| t.contains("\"cancelled\":true")) {
+        assert!(
+            Instant::now() < deadline,
+            "l'étape devait se solder, l'entrée étant encore ouverte"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    drop(to);
+    let failed = done.recv_timeout(Duration::from_secs(3)).unwrap();
+    assert!(failed);
+    server.join().unwrap();
+    let refused = seen.try_iter().find(|m| m["id"] == 3).expect("une réponse");
+    assert_eq!(code_of(&refused), "request.not_sent");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_refusal_on_an_open_journal_adds_no_line_and_keeps_the_step_number() {
+    let mut c = Client::start(CANCEL_GRACE);
+    c.hello_with(&["test.fixed"]);
+    c.run(2, "test.fixed");
+    c.send(reply_ok("core-1"));
+    assert_eq!(c.recv()["result"], json!({"ok": true}));
+    assert_eq!(c.journal().len(), 1);
+    c.send(json!({"jsonrpc":"2.0","id":3,"method":"command.run",
+            "params":{"command":"test.render","params":{"layer":"l"}}}));
+    assert_eq!(code_of(&c.recv()), "registry.unavailable");
+    assert_eq!(c.journal().len(), 1);
+    c.run(4, "test.fixed");
+    c.send(reply_ok("core-2"));
+    assert_eq!(c.recv()["result"], json!({"ok": true}));
+    let journal = c.journal();
+    assert_eq!(journal.len(), 2);
+    assert_eq!(journal[1]["step"], 2);
+    c.close().1.unwrap();
+}

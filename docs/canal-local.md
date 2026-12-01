@@ -123,6 +123,18 @@ erreur avec ce code :
 
 Une réponse à un `id` inconnu ou déjà soldé est ignorée.
 
+Le code d'une erreur d'extension doit suivre `^qgis\.[a-z][a-z0-9_]*$`, 64 caractères au plus.
+Tout autre code (par exemple `registry.cancelled` ou `session.busy`, réservés au noyau) est remplacé
+par `order.failed` : le message garde alors le code reçu entre guillemets, borné à 200 caractères.
+
+Une réponse qui porte l'`id` de l'ordre sans issue valide (ni `result`, ni `error` objet) solde
+l'étape en erreur `order.malformed_reply` et libère l'exécutant ; si une annulation est en cours,
+l'issue reste `registry.cancelled`.
+
+L'attente d'une réponse n'est pas bornée, hors annulation : aucune durée de commande QGIS n'est
+fixée, et une extension gelée reste donc attendue. Ce risque est assumé : l'utilisateur peut
+annuler une commande annulable, et fermer l'entrée libère tout.
+
 ## `request.cancel` (dans les deux sens)
 
 `params` : `{"id": <identifiant d'une requête en vol>}`. Reçu comme requête, il
@@ -149,6 +161,9 @@ interrompre son travail et répondre à l'ordre (par n'importe quelle réponse).
 Ensuite le `command.run` répond l'erreur `registry.cancelled`, le journal reçoit
 une ligne `cancelled: true` (sans `result` ni `error`), et les fichiers de sortie
 de l'étape sont supprimés. Le rejeu saute une étape annulée.
+
+Si la notification d'annulation ne peut pas être écrite (sortie cassée), l'annulation n'est pas
+armée : la requête répond `request.not_sent` et la panne met fin à la session.
 
 Aucune commande du noyau (`core`) n'est annulable.
 

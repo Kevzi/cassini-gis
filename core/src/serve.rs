@@ -689,7 +689,14 @@ fn request_cancel(
         ));
     }
     if flight.cancelling.is_none() {
-        link.send_or_fail(&cancel_notification(flight.order_id));
+        // L'annulation n'est armée que si sa notification est partie ; la panne reste tenue par
+        // `Link` et la boucle en sort.
+        if !link.send_or_fail(&cancel_notification(flight.order_id)) {
+            return Err(RpcError::coded(
+                "request.not_sent",
+                "L'annulation n'a pas pu être envoyée à l'extension.".to_string(),
+            ));
+        }
         *flight.cancelling = Some(Instant::now() + link.grace);
     }
     Ok(json!({"cancelled": true}))
@@ -724,21 +731,60 @@ impl Channel<'_> {
     }
 }
 
-/// L'erreur d'une réponse d'extension, avec son code et son message gardés.
+/// Vrai pour un code que l'extension a le droit de porter : `qgis.` puis une minuscule, puis des
+/// minuscules, chiffres ou `_`, 64 caractères au plus. Les codes du noyau (`registry.cancelled`,
+/// `session.busy`...) en sont exclus.
+fn is_extension_code(code: &str) -> bool {
+    let Some(rest) = code.strip_prefix("qgis.") else {
+        return false;
+    };
+    code.len() <= 64
+        && rest.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && rest
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// Borne un texte reçu à `max` caractères.
+fn clipped(text: &str, max: usize) -> String {
+    text.chars().take(max).collect()
+}
+
+/// L'erreur d'une réponse d'extension, avec son code et son message gardés. Un code qui n'est pas
+/// de la forme `qgis.*` devient `order.failed`, le code reçu restant cité dans le message.
 fn delegated_error(error: &Value) -> RegistryError {
     let data = error.get("data");
-    let code = data
-        .and_then(|d| d.get("code"))
-        .and_then(Value::as_str)
-        .unwrap_or("order.failed")
-        .to_string();
-    let message = data
+    let mut message = data
         .and_then(|d| d.get("message"))
         .or_else(|| error.get("message"))
         .and_then(Value::as_str)
         .unwrap_or("L'extension a répondu à l'ordre par une erreur.")
         .to_string();
+    let code = match data.and_then(|d| d.get("code")) {
+        None => "order.failed".to_string(),
+        Some(Value::String(c)) if is_extension_code(c) => c.clone(),
+        Some(received) => {
+            let shown = match received {
+                Value::String(c) => clipped(c, 200),
+                other => clipped(&other.to_string(), 200),
+            };
+            message = format!("{message} (code reçu de l'extension : « {shown} »)");
+            "order.failed".to_string()
+        }
+    };
     RegistryError::Delegated { code, message }
+}
+
+/// Vrai si `line` est une réponse (sans `method`) qui porte l'id de l'ordre mais aucune issue
+/// valide : `classify` l'a refusée.
+fn is_malformed_reply_to(line: &str, order_id: &str) -> bool {
+    serde_json::from_str::<Value>(line)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .is_some_and(|o| {
+            o.get("method").and_then(Value::as_str).is_none()
+                && o.get("id") == Some(&json!(order_id))
+        })
 }
 
 impl Executor for Channel<'_> {
@@ -758,12 +804,19 @@ impl Executor for Channel<'_> {
         let mut cancelling: Option<Instant> = None;
         let mut lost = false;
         loop {
+            // Une panne de sortie déjà tenue (par exemple une annulation non écrite) : plus rien à
+            // attendre, la boucle de session la rendra.
+            if link.failure.borrow().is_some() {
+                return Err(cancelled());
+            }
             // Le relais de l'appel en cours a disparu (débranché, interrupteur coupé) : l'ordre est
             // annulé s'il est annulable, sinon il finit et l'étape est journalisée (AD-29, AD-12).
             if !lost && link.caller_lost() {
                 lost = true;
-                if cancelling.is_none() && is_cancellable(link.registry, id) {
-                    link.send_or_fail(&cancel_notification(&order_id));
+                if cancelling.is_none()
+                    && is_cancellable(link.registry, id)
+                    && link.send_or_fail(&cancel_notification(&order_id))
+                {
                     cancelling = Some(Instant::now() + link.grace);
                 }
             }
@@ -823,6 +876,19 @@ impl Executor for Channel<'_> {
             };
             match classify(&line) {
                 Err(response) => {
+                    // Une réponse qui nomme l'ordre sans issue valide solde l'étape : sinon
+                    // l'ordre attendrait sans fin. L'annulation en cours prime.
+                    if is_malformed_reply_to(&line, &order_id) {
+                        if cancelling.is_some() {
+                            return Err(cancelled());
+                        }
+                        return Err(RegistryError::Delegated {
+                            code: "order.malformed_reply".to_string(),
+                            message: "L'extension a répondu à l'ordre sans résultat ni erreur \
+                                      valides."
+                                .to_string(),
+                        });
+                    }
                     if !link.send_or_fail(&response) {
                         return Err(cancelled());
                     }
