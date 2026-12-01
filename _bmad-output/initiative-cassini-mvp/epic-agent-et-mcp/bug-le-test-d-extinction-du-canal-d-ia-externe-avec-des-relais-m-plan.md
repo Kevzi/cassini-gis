@@ -3,7 +3,7 @@ title: "L'extinction du canal d'IA externe attend que chaque relais ait fini sa 
 type: 'bugfix'
 ticket: '43'
 created: '2026-11-06'
-status: 'built'
+status: done
 baseline_revision: 'f9a29f95fd4db04d886abbced5211834b31bd89e'
 route: 'oneshot'
 route_source: 'auto'

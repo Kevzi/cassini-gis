@@ -136,7 +136,7 @@ Décision humaine : aucune pour l'instant ; le propriétaire peut l'emporter sur
 | A2 second ticket de ménage | Fait : 5.63 « Refactor sweep 2 », encore `built` | `tickets.toml` |
 | A3 plans orphelins | Faite : `tickets.py status` ne signale plus aucun plan orphelin pour cet epic | `status epic-agent-et-mcp` |
 | A4 recette du gros projet avec le modèle installé | **Faite le 2026-12-01** : 17/20 sur la v4 avec `base-24-1`, barre tenue, `prompt_too_long` 0, 5.50 à `done` | `docs/entrainement-du-modele.md`, « Mesure du 2026-12-01 » |
-| A5 relecture `thorough` de rattrapage de 5.43, 5.51 et 5.60 | **Ouverte** : ces trois tickets restent `built` | — |
+| A5 relecture `thorough` de rattrapage de 5.43, 5.51 et 5.60 | **Faite le 2026-12-01** par relecteurs indépendants (5.43, 5.51 ; 5.60 est la relecture du garde-fou de 10.17) : aucun constat high ; constats medium et low reportés dans `deferred-work.md` (section « relectures thorough de rattrapage ») ; 5.43 et 5.51 à `done` | `deferred-work.md` |
 | A6 tri des entrées de `deferred-work.md` sans statut | **Ouverte** | `deferred-work.md` |
 | A7 `/training` dans CLAUDE.md §9 | Faite | `CLAUDE.md` §9 |
 | A8 recette Gemini CLI | **Réserve acceptée** : la recette Antigravity n'est pas prouvée, donc la recette Gemini n'est pas déclarée remplacée ; reprise quand le quota le permet, déjà reportée | `deferred-work.md` l. 551-553 |

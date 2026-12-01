@@ -3,7 +3,7 @@ title: 'Empreinte du modèle vérifiée au lancement'
 type: 'feature'
 ticket: '51'
 created: '2026-11-15'
-status: 'built'
+status: done
 baseline_revision: 'd16c5bfe1f10cee9224f1f872d3f98034768e567'
 route: 'full'
 route_source: 'auto'

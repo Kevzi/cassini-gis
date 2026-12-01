@@ -3,7 +3,7 @@ title: "Préparation d'un réseau à partir de chemins bruts (network.prepare)"
 type: 'feature'
 ticket: '14'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: 'd4bcb6140fe295a717f626a9c67cd67ecebe775a'
 route: 'full'
 route_source: 'auto'
