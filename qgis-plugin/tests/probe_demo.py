@@ -9,7 +9,8 @@
 Sans argument, la sonde assemble un projet de démo dans un dossier temporaire, à partir des
 fixtures synthétiques de `fixtures/demo/` (zonage du PLU en zones U et N, 16 parcelles, 2 gares,
 en EPSG:2154), copiées : les fixtures ne sont jamais touchées. Avec un argument, elle ouvre ce
-projet, sans le modifier ; les sorties vont dans `<projet>.cassini/`, à côté du projet.
+projet, sans le modifier : elle travaille sur une copie `<projet>-demo-<date>.qgz` posée à côté
+(chemins relatifs gardés), et les sorties vont dans `<copie>.cassini/`.
 
 Le noyau est cherché dans `CASSINI_CORE`, sinon `target/release/cassini.exe`. `CASSINI_MODELS` est
 transmis tel quel au noyau, qui y prend la première entrée de `model.list` ; la sonde refuse de
@@ -202,8 +203,14 @@ def assemble_demo_project():
     return path
 
 
-if len(sys.argv) == 2:
-    PROJECT = os.path.abspath(sys.argv[1])
+ORIGINAL = os.path.abspath(sys.argv[1]) if len(sys.argv) == 2 else None
+if ORIGINAL:
+    # Le projet donné n'est jamais écrit : la sonde travaille sur une copie posée à côté (chemins
+    # relatifs gardés), sinon son journal s'accumulerait d'un essai à l'autre à côté du vrai projet
+    # et le rejeu rejouerait des étapes de projets d'hier (comme `probe_demo_chaine.py`).
+    _stem, _ext = os.path.splitext(ORIGINAL)
+    PROJECT = "%s-demo-%s%s" % (_stem, time.strftime("%Y%m%d-%H%M%S"), _ext)
+    shutil.copyfile(ORIGINAL, PROJECT)
     if not project.read(PROJECT):
         sys.exit("projet illisible : %s" % PROJECT)
 else:
@@ -211,7 +218,7 @@ else:
 OUTPUT_DIR = os.path.splitext(PROJECT)[0] + ".cassini"
 # Intitulé du bloc RAPPORT : posé par le lanceur, sinon « fixtures » ou le nom du projet donné.
 LABEL = os.environ.get("CASSINI_DEMO_LABEL") or (
-    os.path.splitext(os.path.basename(PROJECT))[0] if len(sys.argv) == 2 else "fixtures")
+    os.path.splitext(os.path.basename(ORIGINAL))[0] if ORIGINAL else "fixtures")
 
 
 def zone_field(layer):

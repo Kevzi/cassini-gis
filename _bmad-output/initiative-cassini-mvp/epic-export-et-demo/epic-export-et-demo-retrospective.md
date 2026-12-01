@@ -50,3 +50,9 @@ Aucune rétro précédente pour cet epic.
 ## Open questions
 
 1. La démo sur les données réelles d'Annecy (6.6, `done`) doit-elle être rejouée juste avant la vidéo, avec le modèle installé à ce moment-là (`base-24-1`) ? Le propriétaire est le seul à avoir les données.
+
+## Suivi au 2026-12-01 (nuit)
+
+A1 faite : `lancer_demo.ps1` lancé tel quel avec le noyau reconstruit : **`RESULTAT GLOBAL : OK`**, code 0 (fixtures : rejeu identique sur 9 étapes ; projet réel d'Annecy : 10 étapes, D1 à D4 OK). PDF du projet réel rendu avec le Ghostscript de QGIS et regardé : titre, légende avec la couche de pente (0° à 87,8°), flèche du nord, échelle, sources.
+
+Un défaut de la sonde a été trouvé et corrigé en chemin : avec un projet donné en argument, `probe_demo.py` écrivait son journal à côté du **vrai** projet (66 lignes accumulées au fil des essais) et le rejeu rejouait des étapes de projets anciens, d'où une divergence à l'étape 5 (`layout.export_pdf`), identique avec le noyau d'avant les découpages du jour : elle n'avait donc rien à voir avec eux. La sonde travaille désormais sur une copie `<projet>-demo-<date>.qgz` posée à côté, comme `probe_demo_chaine.py`. Reste à la main : les copies et dossiers `*-demo-*.cassini` accumulés hors dépôt, dans `donnees-test-cassini/annecy`, sont à supprimer par le propriétaire quand il le souhaite.
