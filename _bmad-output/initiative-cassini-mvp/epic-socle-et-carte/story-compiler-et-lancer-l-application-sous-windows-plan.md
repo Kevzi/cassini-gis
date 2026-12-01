@@ -3,7 +3,7 @@ title: "Compiler et lancer l'application sous Windows"
 type: 'chore'
 ticket: '4'
 created: '2026-10-10'
-status: 'built'
+status: done
 baseline_revision: '9a0b2324fd598d53ff0d16c3c7be9567cbf71a73'
 route: 'oneshot'
 route_source: 'auto'

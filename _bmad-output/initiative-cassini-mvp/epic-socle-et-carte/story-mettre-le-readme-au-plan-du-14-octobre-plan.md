@@ -3,7 +3,7 @@ title: 'Mettre le README au plan du 14 octobre'
 type: 'chore'
 ticket: '9'
 created: '2026-10-14'
-status: 'built'
+status: done
 baseline_revision: '374f84235571849809f9b403d0fcb6b2641f061c'
 route: 'full'
 route_source: 'auto'

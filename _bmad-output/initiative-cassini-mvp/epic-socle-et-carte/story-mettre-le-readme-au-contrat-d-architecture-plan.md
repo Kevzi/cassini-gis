@@ -3,7 +3,7 @@ title: "Mettre le README au contrat d'architecture"
 type: 'chore'
 ticket: '10'
 created: '2026-10-14'
-status: 'built'
+status: done
 baseline_revision: 'eec793d548c400cb5a55abf7c193b6f9fa3f3d6c'
 route: 'oneshot'
 route_source: 'auto'

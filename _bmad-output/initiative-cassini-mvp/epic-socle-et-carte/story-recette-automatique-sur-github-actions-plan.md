@@ -3,7 +3,7 @@ title: "Recette automatique sur GitHub Actions"
 type: 'chore'
 ticket: '6'
 created: '2026-10-14'
-status: 'built'
+status: done
 baseline_revision: 'ddef1e5280bc00d5c7db6907f2d62e595db4280e'
 route: 'oneshot'
 route_source: 'auto'

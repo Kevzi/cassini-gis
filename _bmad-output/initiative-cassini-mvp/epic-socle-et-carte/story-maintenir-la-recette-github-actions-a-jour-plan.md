@@ -3,7 +3,7 @@ title: 'Maintenir la recette GitHub Actions a jour'
 type: 'chore'
 ticket: '11'
 created: '2026-11-05'
-status: 'built'
+status: done
 baseline_revision: '73460f669144a4f50dfac2a404a48ce1a1db0de2'
 route: 'oneshot'
 route_source: 'auto'

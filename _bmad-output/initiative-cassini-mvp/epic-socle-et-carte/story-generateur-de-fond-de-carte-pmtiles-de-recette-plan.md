@@ -3,7 +3,7 @@ title: 'Generateur de fond de carte PMTiles de recette'
 type: 'feature'
 ticket: '2'
 created: '2026-10-09'
-status: 'built'
+status: done
 baseline_revision: '541abc39722ac2608af83a015c9c8441cc2d2d95'
 route: 'full'
 route_source: 'auto'

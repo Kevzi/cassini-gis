@@ -3,7 +3,7 @@ title: 'Passer les noms du code en anglais'
 type: 'refactor'
 ticket: '8'
 created: '2026-10-13'
-status: 'built'
+status: done
 baseline_revision: '3914405bcda6c54b22deee227f2b81cc1dcd592d'
 route: 'full'
 route_source: 'auto'

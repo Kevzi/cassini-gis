@@ -3,7 +3,7 @@ title: 'README detaille avec schemas Mermaid'
 type: 'chore'
 ticket: '5'
 created: '2026-10-14'
-status: 'built'
+status: done
 baseline_revision: '5092dc74666cf709299595b575a739a9a88fb4a6'
 route: 'full'
 route_source: 'auto'

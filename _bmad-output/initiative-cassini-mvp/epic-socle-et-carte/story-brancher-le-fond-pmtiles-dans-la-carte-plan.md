@@ -3,7 +3,7 @@ title: 'Brancher le fond PMTiles dans la carte'
 type: 'feature'
 ticket: '3'
 created: '2026-10-10'
-status: 'built'
+status: done
 baseline_revision: '3bbd816ed6b4683098601480213c7194169baaff'
 route: 'full'
 route_source: 'auto'

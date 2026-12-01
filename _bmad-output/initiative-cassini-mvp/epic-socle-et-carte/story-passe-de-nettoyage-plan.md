@@ -3,7 +3,7 @@ title: 'Passe de nettoyage'
 type: 'chore'
 ticket: '7'
 created: '2026-10-15'
-status: 'built'
+status: done
 baseline_revision: 'df8cc21dfe4daedf5aa93079162ff65833ca9045'
 route: 'full'
 route_source: 'auto'
