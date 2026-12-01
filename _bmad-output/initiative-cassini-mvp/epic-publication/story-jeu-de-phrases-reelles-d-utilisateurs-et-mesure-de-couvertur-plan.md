@@ -3,7 +3,7 @@ title: 'Jeu de phrases réelles d''utilisateurs et mesure de couverture'
 type: 'feature'
 ticket: '11'
 created: '2026-11-20'
-status: 'built'
+status: done
 baseline_revision: '2240fa97a2ccfbb61345e2f6023c15bff3a65521'
 route: 'full'
 route_source: 'auto'

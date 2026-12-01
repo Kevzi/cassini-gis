@@ -3,7 +3,7 @@ title: "Page d'accueil sur GitHub Pages, avec la vidéo"
 type: 'feature'
 ticket: '12'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: '753d2f5cfb0f372b69af390a35bf5a3fdcaf120e'
 route: 'full'
 route_source: 'auto'

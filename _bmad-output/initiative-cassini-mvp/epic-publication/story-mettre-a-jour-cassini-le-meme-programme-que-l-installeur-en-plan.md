@@ -3,7 +3,7 @@ title: 'Mettre a jour Cassini, le meme programme que l''installeur en ligne'
 type: 'feature'
 ticket: '5'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: 'd0eae55c3babf5b471a619dc2e246e561c160e1d'
 route: 'full'
 route_source: 'auto'

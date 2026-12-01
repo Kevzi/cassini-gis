@@ -3,7 +3,7 @@ title: 'Porte 1 complete : modele facultatif, declaration et empreintes'
 type: 'feature'
 ticket: '4'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: 'b6a2da0cc213d5ad15356064738ba68ce3a181e9'
 route: 'full'
 route_source: 'auto'

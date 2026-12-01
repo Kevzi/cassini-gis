@@ -3,7 +3,7 @@ title: "Panneau : moteur introuvable, page d'accueil, version et rappel de mise 
 type: 'feature'
 ticket: '8'
 created: '2026-11-13'
-status: 'built'
+status: done
 baseline_revision: '3dc046082decc279a713999219162924fbe15823'
 route: 'full'
 route_source: 'auto'

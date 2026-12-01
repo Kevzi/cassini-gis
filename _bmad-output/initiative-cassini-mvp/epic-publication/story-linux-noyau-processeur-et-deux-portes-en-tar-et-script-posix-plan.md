@@ -3,7 +3,7 @@ title: 'Linux : noyau processeur et deux portes en tar et script POSIX'
 type: 'feature'
 ticket: '7'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: 'aa3f9f0f92ecf2fcbfaafd6e66440965f7d9dbc9'
 route: 'full'
 route_source: 'auto'

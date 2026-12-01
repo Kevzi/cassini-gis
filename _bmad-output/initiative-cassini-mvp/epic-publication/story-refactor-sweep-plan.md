@@ -3,7 +3,7 @@ title: 'Refactor sweep de l epic publication'
 type: 'chore'
 ticket: '13'
 created: '2026-11-23'
-status: 'built'
+status: done
 baseline_revision: 'f1117af5c0994efa9e466517c8005c24137028eb'
 route: 'full'
 route_source: 'auto'

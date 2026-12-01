@@ -126,3 +126,15 @@ Points ouverts, aucun bloquant hors 7.14 : F9 (preuve de 7.13), F11 (parcours ma
 3. Le durcissement du téléchargement doit-il atteindre l'utilisateur (F8) ou la signature des installeurs, annoncée « avant les premiers vrais clients », prend-elle le relais ?
 4. Sessions de build : aucun journal disponible, aucune leçon sur ce qui a été essayé et abandonné (7.6 en particulier).
 5. 7.14 : qui est la personne extérieure et quel jeu de consignes publiées lui donne-t-on, puisque Done when 4 exige « la seule documentation du dépôt » ?
+
+## Suivi au 2026-12-01 (nuit)
+
+| Action | État | Source |
+|---|---|---|
+| A1 essai à blanc de `release.yml` | **Fait** : `gh workflow run release.yml --ref main` sur `4e215d4` (run 46661975628), vert. Linux et Windows : le modèle 0.4.0 est téléchargé depuis Hugging Face, empreinte vérifiée ; manifeste testé ; « Preuve de l'installation (valide puis altéré) » réussie, ce qui lève F9 (preuve de 7.13 jamais rejouée sur GitHub) ; la porte 2 sur Hugging Face et la publication de la release sont sautées, comme voulu pour un essai à blanc. Non vérifié : le comportement sur une vraie étiquette (recette verte du commit, dépôt de la porte 2, `gh release create`) | `gh run view 46661975628` |
+| A2 7.14 : une personne extérieure | **Ouverte**, reste `planned` | — |
+| A3 `modele.json` source unique | **Garde posée** : le modèle a été publié en 0.4.0 et tous les noms et empreintes alignés ; un test (`installer/tests/test_hors_ligne.py`) échoue si un nom en dur diffère de `modele.json` (il a trouvé un oubli en `release.yml` l. 485). Source unique réelle (les installeurs lisent `modele.json`) non faite | commit `4e215d4` |
+| A4 Bandit B110 | **Faite** : `check_extension.py` refuse `except … : pass`, exécuté dans la recette (verte) | `qgis-plugin/tests/check_extension.py` l. 93 |
+| A5 robustesse de `cassini.sh`, A6 réconciliation de l'epic, A7 reports, A8 leçon de processus, A9 source des phrases de 7.11 | **Reportés explicitement**, non bloquants | — |
+
+Les tickets `built` autres que 7.14 passent à `done`. Verdict : **rejeté** tant que 7.14 n'est pas fait (règle du verdict machine : un ticket inachevé) ; le propriétaire peut accepter l'epic sans 7.14 en l'écrivant lui-même.

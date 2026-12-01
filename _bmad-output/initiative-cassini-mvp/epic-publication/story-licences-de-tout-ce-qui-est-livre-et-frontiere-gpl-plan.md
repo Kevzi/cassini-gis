@@ -3,7 +3,7 @@ title: 'Licences de tout ce qui est livré et frontière GPL'
 type: 'feature'
 ticket: '9'
 created: '2026-11-17'
-status: 'built'
+status: done
 baseline_revision: 'a60ea4b6fdc785b181426aa194ba0f2afc184925'
 route: 'full'
 route_source: 'auto'
