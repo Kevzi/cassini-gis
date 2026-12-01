@@ -140,3 +140,25 @@ Points ouverts, aucun bloquant : F5 (isochrone sur réseau réel non éprouvée)
 3. Faut-il un rejeu qui compare mieux que le nombre d'entités pour les sorties QGIS (F7), ou le résultat typé suffit-il pour le MVP ? Politique, pas technique.
 4. Sessions de build : aucun journal de session disponible, donc aucune leçon sur ce qui a été essayé et abandonné (en particulier pourquoi 9.13 et 9.14 ont été construits avant 9.11).
 5. Le plancher `qgisMaximumVersion=4.99` n'a été exercé que sous 3.44.15 ; est-ce attendu que 4.x reste à vérifier avant publication ?
+
+## Suivi au 2026-12-01 (reprise de la rétro, sans refaire l'analyse)
+
+Les constats de 2026-10-17 tiennent. Ce qui a changé depuis, sourcé :
+
+| Action | État au 2026-12-01 | Source |
+|---|---|---|
+| A1 ordre des tickets de fermeture | Tenue comme règle : CLAUDE.md §8 (« Ne construire un ticket de fermeture… qu'une fois construites toutes les entrées qu'il attend dans `after` »). Le 9.11 n'a pas eu de balayage court rejoué, accepté | CLAUDE.md §8 |
+| A2 isochrone dans la sonde de bout en bout | Faite : `probe_end_to_end.py` couvre `analysis.isochrone` ; sondes dédiées `probe_isochrone.py`, `probe_isochrone_degrees.py` | `qgis-plugin/tests` |
+| A3 isochrone sur réseau réel | Couverte par l'epic 10 : `network.prepare` (10.14), `analysis.isochrone` sur réseau en degrés (10.32) ; réseau routier apporté par l'utilisateur | commits `5256ef8`, `8e22e9d` |
+| A4 découpage du journal | Fait en deux temps : `canonical`, `paths`, `summary` (epic 2), puis `chain`, `history`, `replay` le 2026-12-01 (`journal/mod.rs` 2 369 → 1 170) | ticket 2.21, commit `6022b3b` |
+| A5 amender AD-9 | Fait : AD-9 dit que `order.execute` et `session.hello` portent des chemins absolus décidés par le noyau, et le rôle du `layer_id` au rejeu | `architecture-noyau-et-facade-qgis.md` AD-9 |
+| A6 relecture à plusieurs lentilles | Tenue comme règle : CLAUDE.md §8 (entrées `high`, `thorough`) | CLAUDE.md §8 |
+| A7 actions R2 et R3 de l'epic 2 | Faites avec l'epic 2 (chaîne par empreinte 2.13, ligne illisible nommée 2.12) | tickets 2.12, 2.13 |
+| A8 reports F7, F8 | Faits : présents dans `deferred-work.md` (l. 137 et 140) | `deferred-work.md` |
+| A9 clôture | Voir ci-dessous | — |
+
+**Tickets arrivés depuis la rétro** : 9.15 (programme noyau choisi dans les réglages, commits `37ac980`, `92dccd7`, sonde QGIS OK) et 9.16 (tampon sur une couche en degrés, commit `1a8fc84`, changement de cap approuvé). Tous deux `built`, hors de l'analyse d'origine ; la sonde de confiance du programme et la sonde du tampon en degrés passent (état du 2026-12-01).
+
+**Questions ouvertes, tranchées** : (1) isochrone sur réseau réel : réglée par l'epic 10 ; (2) relecture à une lentille : plus un défaut, règle `thorough` pour `high` ; (3) rejeu des sorties QGIS : le résultat typé suffit pour le MVP, F7 reste au report.
+
+**Clôture** : verdict inchangé, accepté avec points ouverts ; F13 est levé (A5), F10 et F15 sont traités par l'epic 2. Les tickets 9.2 à 9.16 passent à `done`.

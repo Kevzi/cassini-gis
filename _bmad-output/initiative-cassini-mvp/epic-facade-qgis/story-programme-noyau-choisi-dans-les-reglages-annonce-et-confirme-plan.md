@@ -3,7 +3,7 @@ title: 'Programme noyau choisi dans les reglages, annonce et confirme'
 type: 'feature'
 ticket: '15'
 created: '2026-11-28'
-status: 'built'
+status: done
 baseline_revision: '67062b55a3644a061d43672c69f6646bcaccf7e5'
 route: 'full'
 route_source: 'auto'

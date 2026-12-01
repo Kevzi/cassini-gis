@@ -3,7 +3,7 @@ title: 'Tampon sur une couche en degrés : calcul dans un système en mètres ch
 type: 'feature'
 ticket: '16'
 created: '2026-11-12'
-status: 'built'
+status: done
 baseline_revision: '2a6d064b86100c5cf7c2169e5ed726b78051fbeb'
 route: 'full'
 route_source: 'pinned'
