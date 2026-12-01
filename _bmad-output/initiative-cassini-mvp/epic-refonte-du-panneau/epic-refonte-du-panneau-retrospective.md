@@ -50,3 +50,9 @@ Aucune rétro précédente pour cet epic.
 ## Open questions
 
 1. Le thème sombre approché suffit-il pour la publication, ou faut-il le relever sur un vrai QGIS sombre avant la vidéo de démonstration ?
+
+## Suivi au 2026-12-01 (nuit)
+
+A1 faite : l'outil de capture jeté de l'epic (`%TEMP%\capture-panneau\capture.py`) est remplacé par une sonde commitée, `qgis-plugin/tests/probe_panel_sombre.py` : le vrai panneau, 340 px, piloté par les événements du noyau, catalogue du vrai noyau, palette sombre (style Fusion) puis clair. Les six états ont été capturés en sombre et regardés : repos, composition, plan proposé, exécution, résultat, erreur d'étape. Texte lisible, rien de coupé, boutons secondaires et repères « À vous » corrects ; la première version de la sonde montrait des zones claires sur fond sombre, par la faute du style Windows natif qui ignore la palette (corrigé dans la sonde, pas dans le panneau).
+
+Limites, à ne pas lire comme une preuve plus large : la palette est celle de Fusion foncé, pas celle d'un vrai QGIS « Night Mapping » (le point inconnu F5 reste ouvert) ; dans l'état « exécution », la sonde n'envoie que l'événement `plan_step` sans passer par l'approbation, donc « Valider le plan » et « Refuser » restent affichés, ce que le vrai panneau ne ferait pas après un « Valider ». Verdict inchangé.
