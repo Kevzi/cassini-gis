@@ -1368,6 +1368,10 @@ def prepare_llama_cpp_gpu(folder: Path) -> Path:
         shutil.rmtree(build, ignore_errors=True)
         run(["cmake", "-S", ".", "-B", "build-cuda", "-DGGML_CUDA=ON", "-DLLAMA_CURL=OFF", "-DLLAMA_OPENSSL=OFF",
              "-DLLAMA_BUILD_TESTS=OFF", "-DCMAKE_BUILD_TYPE=Release", f"-DCUDAToolkit_ROOT={toolkit}",
+             # Sans l'interface web : la validation n'en a pas besoin, et son téléchargement
+             # depuis Hugging Face (version « b1 » retirée, repli sur « latest » incompatible avec
+             # le commit épinglé) faisait échouer la construction de zéro (2026-12-02).
+             "-DLLAMA_USE_PREBUILT_UI=OFF",
              f"-DCMAKE_CUDA_COMPILER={nvcc}", "-DCMAKE_CUDA_ARCHITECTURES=native",
              # libcuda.so vient du pilote Windows, exposé par WSL ; les bibliothèques CUDA, des roues.
              # Elles ne sont citées qu'à l'édition de liens (`-rpath-link`) : à l'exécution,
