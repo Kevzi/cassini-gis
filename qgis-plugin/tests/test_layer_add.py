@@ -22,10 +22,13 @@ class FakeLayer:
 class FakeBackend:
     """Lit le fichier en lecture seule, comme le ferait QGIS."""
 
-    def __init__(self, crs="EPSG:4326", project_crs="EPSG:2154", valid=True):
+    def __init__(self, crs="EPSG:4326", project_crs="EPSG:2154", valid=True, polygon=False):
         self.crs, self.project_crs_value, self.valid = crs, project_crs, valid
+        self.polygon = polygon  # géométrie lue par QGIS : polygones ou non
         self.added = []
         self.loaded = []
+        self.surfaces = []  # couches posées par `add_surface`
+        self.softened = []
 
     def load_raster(self, path, name):
         self.loaded.append((path, name, "gdal"))
@@ -62,6 +65,18 @@ class FakeBackend:
     def add(self, layer):
         self.added.append(layer)
         return "layer_%d" % len(self.added)
+
+    def is_polygon(self, layer):
+        return self.polygon
+
+    def add_surface(self, layer):
+        self.surfaces.append(layer)
+        self.added.append(layer)
+        return "layer_%d" % len(self.added)
+
+    def soften(self, layer):
+        self.softened.append(layer)
+        return True
 
     def name_of(self, layer):
         return layer.name
@@ -354,6 +369,54 @@ class LayerAddTest(unittest.TestCase):
         self.assertIsInstance(h.calls[0][1], gestures.GestureError)
         self.assertEqual(b.added, [])
         self.assertEqual(b.loaded, [])
+
+    def test_a_polygon_layer_is_placed_with_the_surfaces_and_softened(self):
+        # Bogue 3 : une couche de polygones ne se pose plus en tête avec un aplat opaque ;
+        # le résultat reste celui d'avant (rejeu identique).
+        b = FakeBackend(crs="EPSG:2154", polygon=True)
+        result, error = run(b, FIXTURE)
+        self.assertIsNone(error)
+        self.assertEqual(len(b.surfaces), 1)
+        self.assertEqual(b.softened, b.surfaces)
+        self.assertEqual(
+            result,
+            {"kind": "vector", "layer_id": "layer_1", "name": "parcelles-test", "source_crs": "EPSG:2154",
+             "project_crs": "EPSG:2154", "reprojected": False},
+        )
+
+    def test_points_lines_and_tables_keep_the_top_and_their_style(self):
+        b = FakeBackend(polygon=False)
+        run(b, FIXTURE)
+        self.assertEqual((len(b.added), b.surfaces, b.softened), (1, [], []))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "prix.csv")
+            with open(p, "wb") as f:
+                f.write(b"code,prix\n01001,100\n")
+            b = FakeBackend(crs="", polygon=True)  # un tableau n'est jamais rangé en surface
+            _, error = run_params(b, {"table": p})
+            self.assertIsNone(error)
+            self.assertEqual((len(b.added), b.surfaces, b.softened), (1, [], []))
+
+    def test_surface_slot(self):
+        slot = layer_add.surface_slot
+        # Reproduction : points, routes, image -> sous les routes, au-dessus de l'image.
+        self.assertEqual(slot(["point", "line", "raster"]), 2)
+        # Une autre surface : juste au-dessus d'elle.
+        self.assertEqual(slot(["point", "polygon", "raster"]), 1)
+        # Un tableau sans géométrie ne compte pas comme une surface.
+        self.assertEqual(slot(["none", "point", "raster"]), 2)
+        # Aucune surface : en bas ; projet vide : seule couche.
+        self.assertEqual(slot(["point", "line"]), 2)
+        self.assertEqual(slot([]), 0)
+        # Un genre inconnu (maillage, nuage de points…) est traité comme un fond.
+        self.assertEqual(slot(["line", "other"]), 1)
+        # Une surface en tête : la nouvelle se pose au-dessus d'elle, donc en tête.
+        self.assertEqual(slot(["polygon", "point"]), 0)
+
+    def test_soft_fill_keeps_the_hue_and_lets_the_map_show(self):
+        fill, stroke = layer_add.soft_fill((183, 72, 75, 255))
+        self.assertEqual(fill, (183, 72, 75, 64))
+        self.assertEqual(stroke, (183, 72, 75, 255))
 
     def test_fixture_is_valid_geojson(self):
         with open(FIXTURE, encoding="utf-8") as f:

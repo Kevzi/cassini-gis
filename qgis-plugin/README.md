@@ -138,6 +138,12 @@ commande) :
 4. Un Shapefile sans `.prj` donne `layer.unknown_crs` : relancez avec le champ `crs`
    (ex. `EPSG:2154`). Le SCR est donné à la couche en mémoire, le fichier reste
    intact. Un `crs` qui contredit celui du fichier donne `layer.crs_conflict`.
+5. Une couche de polygones (bogue 3 du backlog) se pose juste au-dessus de la première
+   couche cochée qui n'est ni de points, ni de lignes, ni un tableau sans géométrie (un
+   raster, une autre surface, un maillage…), dans son groupe, et non en tête ; sans style propre au fichier, son remplissage est
+   transparent (même teinte à 25 %) avec un contour opaque, et la carte se voit au
+   travers. Sonde automatique :
+   `python-qgis-ltr.bat qgis-plugin/tests/probe_layer_add_surface.py`.
 
 Recette manuelle du CSV et du GeoParquet [9.6] (jeu `../donnees-test-cassini/`) :
 

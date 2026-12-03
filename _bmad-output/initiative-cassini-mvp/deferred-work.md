@@ -1474,3 +1474,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-le-carroyage-du-pdf-est-illisible-quand-son-pas-est-trop-fin-plan.md`
   summary: Un journal écrit avant le correctif du carroyage serré (export dont la grille a moins d'environ 5 mm d'écart sur la page, ou des étiquettes trop serrées) diverge au rejeu (`replay.diverged`), car le geste rend désormais un avertissement dans `warnings` ; la doc du champ `warnings` de `LayoutExportPdfOutput` ne cite encore que l'entrée 7.9.
   evidence: (high, non corrigé) Ajouter `warnings` à `LATE_FIELDS` ne convient pas : le champ est omis quand il est vide, donc « absent » veut d'ordinaire dire « aucun avertissement » ; un avertissement nouveau au rejeu passerait inaperçu, et une ligne qui portait déjà un avertissement 7.9 divergerait quand même. À trancher par le propriétaire : accepter la divergence des journaux d'avant (produit non publié), ou une règle de rejeu propre aux avertissements (par exemple ne pas comparer `warnings`), relue en `thorough`.
+
+## Deferred from: bogue 3 du backlog (couche de polygones ajoutée, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-une-couche-ajoutee-se-pose-au-dessus-de-tout-et-masque-la-carte-plan.md`
+  summary: Un raster ouvert par `layer.add` (`raster`) se pose toujours en tête de l'arbre et cache les couches vecteur déjà au projet sur la carte et le PDF qui suivent.
+  evidence: Hors du bogue 3, qui ne vise que les polygones ; le rang d'un raster ajouté (sous tous les vecteurs, au-dessus des autres rasters ?) et son rendu (opacité) demandent une décision du propriétaire, un MNT étant souvent ouvert pour être vu en fond.
