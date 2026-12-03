@@ -664,6 +664,19 @@ class RemoteLayersTest(unittest.TestCase):
             self.assertFalse(remote(provider, source), (provider, source))
 
 
+class OutputStepTest(unittest.TestCase):
+    """Reconnaissance du nom de fichier d'une sortie de Cassini (`output_step`), pour la légende."""
+
+    def test_an_output_name_gives_its_step(self):
+        self.assertEqual(layout_export.output_step("100-analysis.dissolve"), 100)
+        self.assertEqual(layout_export.output_step("3-terrain.viewshed-visible"), 3)
+        self.assertEqual(layout_export.OUTPUT_LABEL % 100, "Résultat de l'étape 100")
+
+    def test_a_name_given_by_the_user_is_kept(self):
+        for name in ("2024-parcelles", "Zone tampon", "100-analysis.dissolve copie", "", None):
+            self.assertIsNone(layout_export.output_step(name), name)
+
+
 class LegendFitTest(unittest.TestCase):
     """Choix de l'essai qui fait tenir la légende dans sa colonne (`choose_legend_step`)."""
 

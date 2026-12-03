@@ -33,15 +33,18 @@ cadre qu'on ne sait pas ramener dans le système de la grille rendent `layout.ba
 tous avant l'export, sans fichier. Sans ces trois paramètres, le fond est appelé avec les
 arguments d'avant ; le résultat ne change jamais.
 
-Lisibilité (2026-11-07). La grille est portée par une seconde carte, sans fond ni couche, posée
-sur la première : une couche en mode de fusion fait rastériser la carte, et QGIS couperait les
+Lisibilité (2026-11-07). La grille est portée par une seconde carte, sans fond ni couche, posée sur
+la première : une couche en mode de fusion fait rastériser la carte, et QGIS couperait les
 étiquettes qui dépassent du cadre. Étiquettes à gauche (Y seuls) et en bas (X seuls). La flèche du
 nord est dans le coin haut droit de la carte ; la légende tient la colonne de droite, en une, deux
-ou trois colonnes, puis en plus petit, puis chaque couche repliée sur son nom (`fit_legend`) :
-elle ne déborde jamais de la page. Elle ne montre que ce que la carte dessine : les couches que
-l'échelle masque en sont absentes, et le filtre de QGIS sur le contenu de la carte ôte les classes
-absentes du cadre (2026-11-08). Textes en `MAP_FONT` (Helvetica) quand elle est installée, sinon
-dans la police par défaut de QGIS.
+ou trois colonnes, puis en plus petit, puis chaque couche repliée sur une ligne, un symbole présent
+dans le cadre suivi de son nom (`fit_legend`, 2026-12-03) : elle ne déborde jamais de la page. Elle
+ne montre que ce que la carte dessine : les couches que l'échelle masque en sont absentes, et le
+filtre de QGIS sur le contenu de la carte ôte les classes absentes du cadre (2026-11-08). Un tableau
+sans géométrie (un CSV ouvert par `table`) n'y figure pas, même s'il reste dans les sources ; une
+couche encore nommée par le nom de fichier d'une sortie de Cassini (« 100-analysis.dissolve ») y est
+nommée « Résultat de l'étape 100 », sur son nœud de légende seul (2026-12-03). Textes en `MAP_FONT`
+(Helvetica) quand elle est installée, sinon dans la police par défaut de QGIS.
 
 Carroyage MGRS, en-tête, pied de page, sources détaillées (epic 10, entrée 31, changement de cap
 du 2026-11-10). `grid` `{"kind": "mgrs", "interval": Distance, "epsg": n, "squares": [...]}` :
@@ -168,7 +171,7 @@ def with_family(text_format, family):
 
 # Essais de `fit_legend`, dans l'ordre : (réduction des textes, colonnes, couches repliées).
 # D'abord la légende entière, en une, deux puis trois colonnes, de plus en plus petite ; si rien
-# ne tient, chaque couche est repliée sur son seul nom, puis rapetissée encore.
+# ne tient, chaque couche est repliée sur une ligne (un symbole et son nom), puis rapetissée encore.
 LEGEND_STEPS = tuple(
     [(shrink, columns, False) for shrink in (1.0, 0.85, 0.7) for columns in (1, 2, 3)]
     + [(shrink, columns, True) for shrink in (1.0, 0.85, 0.7, 0.55, 0.4) for columns in (1, 2, 3)]
@@ -214,19 +217,48 @@ def legend_content_size(layout, legend):
 
 
 def collapse_legend(legend):
-    """Chaque couche de la légende réduite à son seul nom.
+    """Chaque couche de la légende réduite à une ligne : un symbole suivi du nom de la couche.
 
-    Un ordre de nœuds vide ne montre que le titre de la couche ; le filtre sur la carte, qui
-    ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà hors de la
-    légende). Un titre caché (l'ombrage, voir `apply_legend_labels`) redevient visible."""
-    from qgis.core import QgsLegendRenderer, QgsLegendStyle, QgsMapLayerLegendUtils
+    Le symbole gardé est le premier nœud que le filtre sur la carte a laissé (une classe présente dans
+    le cadre) et qui n'est pas un simple libellé (l'intitulé de bande d'un raster) ; à défaut, le
+    premier nœud d'origine qui n'en est pas un. Il est libellé du nom de la couche et le titre est
+    caché, comme pour une couche stylée en une ligne (`apply_legend_labels`, relevé sous QGIS 3.44).
+    Seul un symbole (`QgsSymbolLegendNode`, `QgsRasterSymbolLegendNode`) écrit son libellé :
+    derrière une rampe de couleurs (qui n'écrit que ses bornes) ou une image, la couche garde son
+    titre visible. Une couche sans aucun symbole garde son seul titre, visible. Le filtre sur la
+    carte, qui ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà
+    hors de la légende) : à appeler après `settle_legend_filter`, qui a calculé les nœuds gardés."""
+    from qgis.core import (
+        QgsLegendRenderer,
+        QgsLegendStyle,
+        QgsMapLayerLegendUtils,
+        QgsRasterSymbolLegendNode,
+        QgsSimpleLegendNode,
+        QgsSymbolLegendNode,
+    )
 
-    legend.setLegendFilterByMapEnabled(False)
     model = legend.model()
+    chosen = []
     for node in model.rootGroup().findLayers():
-        QgsMapLayerLegendUtils.setLegendNodeOrder(node, [])
-        if QgsLegendRenderer.nodeLegendStyle(node, model) == QgsLegendStyle.Style.Hidden:
-            QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Subgroup)
+        original = list(model.layerOriginalLegendNodes(node))
+        kept = [n for n in model.layerLegendNodes(node) if not isinstance(n, QgsSimpleLegendNode)]
+        index = next((i for i, n in enumerate(original) if any(n is k for k in kept)), None)
+        if index is None:
+            index = next((i for i, n in enumerate(original) if not isinstance(n, QgsSimpleLegendNode)), None)
+        labelled = index is not None and isinstance(
+            original[index], (QgsSymbolLegendNode, QgsRasterSymbolLegendNode)
+        )
+        chosen.append((node, index, labelled))
+    legend.setLegendFilterByMapEnabled(False)
+    for node, index, labelled in chosen:
+        QgsMapLayerLegendUtils.setLegendNodeOrder(node, [] if index is None else [index])
+        if not labelled:
+            # Le titre porte le nom : il redevient visible s'il était caché.
+            if QgsLegendRenderer.nodeLegendStyle(node, model) == QgsLegendStyle.Style.Hidden:
+                QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Subgroup)
+        else:
+            QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, index, node.name())
+            QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Hidden)
         model.refreshLayerLegend(node)
 
 
@@ -234,11 +266,12 @@ def fit_legend(layout, legend, max_width, max_height, family=None):
     """Fait tenir la légende dans `max_width` × `max_height` mm (voir `LEGEND_STEPS`) et rend
     `(essai retenu, tient)`.
 
-    Garantie : le cadre de la légende ne dépasse jamais sa colonne. Si même le dernier essai
-    (couches repliées sur leur nom, texte à 40 %, trois colonnes) ne tient pas, le cadre est
-    borné à la colonne et la légende y est coupée (`tient` vaut False) : elle ne mord jamais sur
-    les sources. Repliée, la légende n'est plus filtrée sur la carte : elle peut citer une couche
-    sans objet dans le cadre (accepté)."""
+    Garantie : le cadre de la légende ne dépasse jamais sa colonne. Si même le dernier essai (couches
+    repliées sur un symbole et leur nom, texte à 40 %, trois colonnes) ne tient pas, le cadre est
+    borné à la colonne et la légende y est coupée (`tient` vaut False) : elle ne mord jamais sur les
+    sources. Repliée, la légende n'est plus filtrée sur la carte : elle peut citer une couche sans
+    objet dans le cadre (accepté) ; le symbole de chaque couche est pris parmi ceux que le filtre,
+    calculé juste avant le repli, a gardés."""
     from qgis.core import QgsLayoutSize, QgsLegendStyle
 
     styles = (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group,
@@ -301,6 +334,22 @@ LEGEND_TITLE = "cassini/legend_title"
 LEGEND_FIRST_LABEL = "cassini/legend_first_label"
 LEGEND_NODES = "cassini/legend_nodes"
 ELEVATION_SPAN = "cassini/elevation_span"  # même clé que `style_gestures`
+
+
+# Nom des sorties de Cassini (`core/src/journal/history.rs::output_file`) : `{étape}-{id}` ou
+# `{étape}-{id}-{nom}`, l'id de commande en `famille.verbe` ; les gestes d'ouverture nomment la
+# couche du radical du fichier.
+OUTPUT_NAME = re.compile(r"(\d+)-[a-z][a-z0-9_]*\.[a-z0-9_]+(-[a-z0-9_]+)?")
+# Nom, dans la légende seule, d'une couche encore nommée comme une sortie de Cassini.
+OUTPUT_LABEL = "Résultat de l'étape %d"
+
+
+def output_step(name):
+    """Numéro d'étape N si `name` est le nom de fichier d'une sortie de Cassini
+    (« 100-analysis.dissolve », « 3-terrain.viewshed-visible »), sinon None. Un nom que
+    l'utilisateur a donné (« 2024-parcelles », « Zone tampon ») n'en est pas un."""
+    match = OUTPUT_NAME.fullmatch(name or "")
+    return int(match.group(1)) if match else None
 
 
 def apply_legend_labels(node, layer):
@@ -576,6 +625,7 @@ class LayoutBackend(QgisBackend):
             QgsLayoutItemScaleBar,
             QgsLayoutPoint,
             QgsLayoutSize,
+            QgsMapLayerLegendUtils,
             QgsProject,
             QgsRectangle,
             QgsVectorLayer,
@@ -743,6 +793,9 @@ class LayoutBackend(QgisBackend):
             # Une couche que l'échelle de la carte masque n'est pas dessinée : pas de légende.
             if layer.hasScaleBasedVisibility() and not layer.isInScaleRange(map_scale):
                 continue
+            # Un tableau sans géométrie ne dessine rien : hors de la légende (il reste aux sources).
+            if isinstance(layer, QgsVectorLayer) and not layer.isSpatial():
+                continue
             install_legend(layer)  # légende de Cassini d'un projet rouvert (style_gestures)
             node = root.addLayer(layer)
             apply_legend_labels(node, layer)
@@ -750,6 +803,17 @@ class LayoutBackend(QgisBackend):
             if text:
                 node.setUseLayerName(False)  # le nœud seul est renommé, jamais la couche
                 node.setName(text)
+            step = output_step(node.name())  # un libellé de `focus` ou du style prime
+            if step is not None:
+                # Sortie d'un plan précédent encore sous son nom de fichier : le nœud seul est
+                # renommé, la couche du projet garde son nom.
+                text = OUTPUT_LABEL % step
+                node.setUseLayerName(False)
+                node.setName(text)
+                if not layer.customProperty(LEGEND_FIRST_LABEL) and (
+                        len(legend.model().layerOriginalLegendNodes(node)) == 1
+                        or layer.customProperty(LEGEND_NODES) == "none"):
+                    QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, text)
             legend.model().refreshLayerLegend(node)
             if hide_bands:
                 hide_band_label(legend.model(), node, layer)
