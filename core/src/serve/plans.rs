@@ -269,11 +269,14 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
     // (ticket 5.19), ses couches réduites décident de la redemande (5.48), ses couches de résultat
     // laissées hors de la vue sont rendues à l'utilisateur (5.33).
     let mut shown: Option<(ModelInventory, ShortIds)> = None;
+    // L'inventaire brut, valeurs tronquées comprises : la portée des étapes s'en déduit (ticket 14).
+    let mut raw_read: Option<Value> = None;
     let first = {
         let link = state.link.clone();
         let announced = &state.announced;
         let read = &mut read;
         let shown = &mut shown;
+        let raw_read = &mut raw_read;
         let mut inventory = || {
             if !announced.contains("project.inventory") {
                 return Err(ErrorReport::from(RegistryError::Unavailable(
@@ -310,6 +313,7 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
             };
             let view = now.view(request, &[]);
             *read = Some(now);
+            *raw_read = Some(raw);
             let model_view = view.0.clone();
             *shown = Some(view);
             Ok(model_view)
@@ -396,12 +400,21 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
     state.next_plan += 1;
     let id = format!("plan-{}", state.next_plan);
     let shown = serde_json::to_value(&plan).expect("un plan se sérialise");
+    // Portée de chaque étape (ticket 14) : déduite de l'inventaire déjà lu, sans ordre de plus ;
+    // ni gardée avec le plan, ni journalisée. Clé absente quand rien ne se décrit.
+    let scope = raw_read
+        .as_ref()
+        .map(|raw| crate::plan_scope::scope(state.registry, &plan, raw, request))
+        .unwrap_or_default();
     state.pending = Some(Pending {
         id: id.clone(),
         plan,
     });
     let mut answer = json!({"plan_id": id, "plan": shown});
     with_left_out(&mut answer, left_out);
+    if !scope.is_empty() {
+        answer["scope"] = Value::Array(scope);
+    }
     Ok(answer)
 }
 

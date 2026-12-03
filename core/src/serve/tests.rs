@@ -2528,6 +2528,183 @@ fn under_the_budget_a_plan_carries_no_left_out_key() {
     c.close().1.unwrap();
 }
 
+// ---- Portée des étapes du plan proposé (ticket 14 du backlog) ----
+
+/// Commandes du plan de portée, telles que l'extension les annonce.
+const SCOPE: [&str; 3] = [
+    "analysis.select_by_attribute",
+    "analysis.buffer",
+    "project.inventory",
+];
+
+/// Cinq communes à une valeur de `nom` chacune, en Lambert-93.
+fn scope_inventory() -> Value {
+    json!({"layers": [
+            {"layer_id": "communes", "name": "Communes", "crs": "EPSG:2154", "crs_unit": "m",
+             "kind": "vector", "geometry": "Point", "feature_count": 5,
+             "fields": [{"name": "nom", "type": "String",
+                         "values": ["Annecy", "Annemasse", "Bonneville", "Cluses", "Passy"]}]}
+        ], "project_crs": "EPSG:2154", "project_crs_unit": "m", "extent": null})
+}
+
+/// `plan.propose` de `request`, l'extension rendant `scope_inventory` ; rend la réponse.
+fn propose_scoped(c: &Client, id: u64, request: &str) -> Value {
+    c.send(json!({"jsonrpc":"2.0","id":id,"method":"plan.propose",
+            "params":{"request":request}}));
+    let order = c.recv();
+    assert_eq!(order["params"]["command"], "project.inventory", "{order}");
+    c.send(reply(&order["id"], scope_inventory()));
+    c.recv()
+}
+
+const SCOPE_REQUEST: &str = "Zones à moins de 5 km d'Annecy";
+
+/// Ticket 14 : un tampon sur toute la couche alors que la demande cite une de ses valeurs est
+/// signalé ; la portée n'entre ni au plan gardé ni au journal.
+#[test]
+fn a_buffer_on_a_whole_layer_carries_its_count_and_the_cited_value() {
+    let plan = json!({"kind":"calls","calls":[
+        {"command":"analysis.buffer",
+         "params":{"layer_id":"communes","distance":{"value":5,"unit":"km"}}}]});
+    let mut c = Client::start_with(CANCEL_GRACE, composer(plan.clone()));
+    c.hello_with(&SCOPE);
+    let r = propose_scoped(&c, 2, SCOPE_REQUEST);
+    assert_eq!(r["result"]["plan"], plan, "{r}");
+    assert_eq!(
+        r["result"]["scope"],
+        json!([{"step": 1, "layer": "Communes", "features": 5, "cited": "Annecy"}])
+    );
+    assert!(c.journal().is_empty());
+    c.close().1.unwrap();
+}
+
+/// Ticket 14 : le plan juste (sélection puis tampon) dit « 1 objet » sans avertir ; exécuté puis
+/// rejoué, il reste identique et le journal ne garde rien de la portée.
+#[test]
+fn the_right_plan_carries_one_object_and_replays_identically() {
+    let plan = json!({"kind":"calls","calls":[
+        {"command":"analysis.select_by_attribute",
+         "params":{"layer_id":"communes","field":"nom","operator":"eq","value":"Annecy"}},
+        {"command":"analysis.buffer",
+         "params":{"layer_id":"step:1.layer_id","distance":{"value":5,"unit":"km"}}}]});
+    let mut c = Client::start_with(CANCEL_GRACE, composer(plan.clone()));
+    c.hello_with(&SCOPE);
+    let r = propose_scoped(&c, 2, SCOPE_REQUEST);
+    let filter = json!({"field": "nom", "operator": "eq", "value": "Annecy"});
+    assert_eq!(
+        r["result"]["scope"],
+        json!([
+            {"step": 1, "layer": "Communes", "features": 5, "filter": filter, "kept": 1},
+            {"step": 2, "from_step": 1, "layer": "Communes", "features": 5, "filter": filter,
+             "kept": 1}
+        ]),
+        "{r}"
+    );
+    let plan_id = r["result"]["plan_id"].as_str().unwrap().to_string();
+    c.execute(3, &plan_id);
+    let answer = |order: &Value, step: u64| {
+        let out = order["params"]["params"]["out"].as_str().unwrap();
+        std::fs::write(out, b"sortie").unwrap();
+        reply(
+            &order["id"],
+            json!({"layer_id": format!("l_{step}"), "name": format!("Étape {step}"),
+                    "feature_count": 1, "crs": "EPSG:2154"}),
+        )
+    };
+    // L'ordre d'une étape, après une relecture éventuelle de l'inventaire (système de la couche,
+    // noms lisibles), à laquelle la fausse extension répond.
+    let next_order = || {
+        let mut order = c.recv();
+        while order["params"]["command"] == "project.inventory" {
+            let mut inventory = scope_inventory();
+            inventory["layers"].as_array_mut().unwrap().push(
+                json!({"layer_id": "l_1", "name": "Étape 1", "crs": "EPSG:2154",
+                        "crs_unit": "m"}),
+            );
+            c.send(reply(&order["id"], inventory));
+            order = c.recv();
+        }
+        order
+    };
+    let notice = c.recv();
+    assert_eq!(notice["method"], "plan.step", "{notice}");
+    let order = next_order();
+    assert_eq!(
+        order["params"]["command"], "analysis.select_by_attribute",
+        "{order}"
+    );
+    c.send(answer(&order, 1));
+    let notice = c.recv();
+    assert_eq!(notice["method"], "plan.step", "{notice}");
+    let order = next_order();
+    assert_eq!(order["params"]["command"], "analysis.buffer", "{order}");
+    c.send(answer(&order, 2));
+    let done = c.recv();
+    assert_eq!(
+        done["result"]["steps"].as_array().unwrap().len(),
+        2,
+        "{done}"
+    );
+    let journal = c.journal();
+    assert_eq!(journal.len(), 2);
+    let text = serde_json::to_string(&journal).unwrap();
+    assert!(!text.contains("scope") && !text.contains("kept"), "{text}");
+    let before = std::fs::read(c.dir.join("p.cassini/journal.jsonl")).unwrap();
+    c.send(json!({"jsonrpc":"2.0","id":4,"method":"journal.replay"}));
+    for step in 1..=2u64 {
+        let order = next_order();
+        assert_eq!(order["method"], "order.execute", "{order}");
+        c.send(answer(&order, step));
+    }
+    let replayed = c.recv();
+    assert_eq!(replayed["result"], json!({"steps": 2, "identical": true}));
+    assert_eq!(
+        std::fs::read(c.dir.join("p.cassini/journal.jsonl")).unwrap(),
+        before
+    );
+    c.close().1.unwrap();
+}
+
+/// Ticket 14 : le modèle voit et rend l'identifiant court ; la portée se calcule sur le plan
+/// retraduit, aux identifiants de QGIS, et trouve donc la couche de l'inventaire.
+#[test]
+fn the_scope_is_computed_on_the_plan_translated_back_to_qgis_ids() {
+    const COMMUNES: &str = "communes_e9ba733c_8a43_4717_ac73_04344c1b6bb5";
+    let plan = json!({"kind":"calls","calls":[
+        {"command":"analysis.buffer",
+         "params":{"layer_id":"communes_e9ba","distance":{"value":5,"unit":"km"}}}]});
+    let mut c = Client::start_with(CANCEL_GRACE, composer(plan));
+    c.hello_with(&SCOPE);
+    c.send(json!({"jsonrpc":"2.0","id":2,"method":"plan.propose",
+            "params":{"request":SCOPE_REQUEST}}));
+    let order = c.recv();
+    assert_eq!(order["params"]["command"], "project.inventory", "{order}");
+    let mut inventory = scope_inventory();
+    inventory["layers"][0]["layer_id"] = json!(COMMUNES);
+    c.send(reply(&order["id"], inventory));
+    let r = c.recv();
+    assert_eq!(
+        r["result"]["plan"]["calls"][0]["params"]["layer_id"], COMMUNES,
+        "{r}"
+    );
+    assert_eq!(
+        r["result"]["scope"],
+        json!([{"step": 1, "layer": "Communes", "features": 5, "cited": "Annecy"}])
+    );
+    c.close().1.unwrap();
+}
+
+/// Ticket 14 : sans étape à `layer_id`, la réponse reste celle d'avant, sans clé `scope`.
+#[test]
+fn a_plan_without_a_layer_id_carries_no_scope_key() {
+    let mut c = Client::start_with(CANCEL_GRACE, composer(three_steps()));
+    c.hello_with(&ALL);
+    let r = c.propose(2);
+    assert!(r["result"]["plan_id"].is_string(), "{r}");
+    assert!(r["result"].get("scope").is_none(), "{r}");
+    c.close().1.unwrap();
+}
+
 // ---- Couches intermédiaires déduites du journal (tickets 5.22 et 5.34) ----
 
 const CHAIN: [&str; 4] = ["test.chain", "test.fixed", "test.make", "project.inventory"];

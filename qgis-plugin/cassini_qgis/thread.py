@@ -153,8 +153,10 @@ def folded_name(n, opened, lang):
 def plan_rows(view, catalogue, lang, layer_name=None):
     """Lignes de la carte du plan : (icône, mot d'état, libellé, message, en cours ?).
 
-    Même forme que `result_rows`, message toujours vide."""
+    Même forme que `result_rows` ; le message dit sur quoi porte l'étape, quand le noyau l'a
+    rendu (ticket 14 du backlog), vide sinon."""
     refs = view.step_results()
+    scope = getattr(view, "scope", None) or {}
     rows = []
     finished = view.phase == agentview.IDLE
     for step in view.steps:
@@ -165,7 +167,7 @@ def plan_rows(view, catalogue, lang, layer_name=None):
             ICONS[status],
             texts.tr(lang, status),
             agentview.step_label(step, catalogue, lang, layer_name, refs),
-            "",
+            agentview.scope_text(scope.get(step.number), lang) or "",
             view.current is not None and step.number == view.current,
         ))
     return rows

@@ -128,6 +128,39 @@ _FR = {
     "left_out_many": (
         "Le modèle ne voit plus {n} couches de résultat de cette session : {names}."
     ),
+    # Portée des étapes du plan proposé (ticket 14 du backlog) ; espaces insécables dans les
+    # guillemets, pour qu'un nom ne se sépare pas de son guillemet en fin de ligne.
+    "scope_one_object": "1 objet",
+    "scope_objects": "{n} objets",
+    "scope_filter": "{field} {op} «\u00a0{value}\u00a0»",
+    "scope_op_contains": "contient",
+    "scope_op_begins_with": "commence par",
+    "scope_layer_all": "Porte sur les {n} objets de «\u00a0{layer}\u00a0».",
+    "scope_layer_one": "Porte sur 1 objet de «\u00a0{layer}\u00a0».",
+    "scope_layer_empty": "Porte sur «\u00a0{layer}\u00a0», où aucun objet n'est compté.",
+    "scope_layer": "Porte sur la couche «\u00a0{layer}\u00a0».",
+    "scope_select": "Parmi les {objects} de «\u00a0{layer}\u00a0», garde ceux où {filter}.",
+    "scope_select_kept": "Parmi les {objects} de «\u00a0{layer}\u00a0», garde {kept} : {filter}.",
+    "scope_select_kept_none": (
+        "Parmi les {objects} de «\u00a0{layer}\u00a0», n'en garde aucun : {filter}."
+    ),
+    "scope_select_layer": "Garde les objets de «\u00a0{layer}\u00a0» où {filter}.",
+    "scope_step_kept": "Porte sur {objects} (résultat de l'étape {k}) : {filter}.",
+    "scope_step_kept_none": "Porte sur aucun objet (résultat de l'étape {k}) : {filter}.",
+    "scope_step_filter_before": (
+        "Porte sur le résultat de l'étape {k} : les objets de «\u00a0{layer}\u00a0» où {filter} "
+        "({objects} avant le filtre)."
+    ),
+    "scope_step_filter": "Porte sur le résultat de l'étape {k} : les objets où {filter}.",
+    "scope_step_from": (
+        "Porte sur le résultat de l'étape {k}, tiré de «\u00a0{layer}\u00a0» ({objects} au départ)."
+    ),
+    "scope_step": "Porte sur le résultat de l'étape {k}.",
+    "scope_warning": (
+        "⚠ Étape {step} : la demande cite «\u00a0{value}\u00a0», mais cette étape porte sur les {n} "
+        "objets de «\u00a0{layer}\u00a0», pas seulement sur «\u00a0{value}\u00a0»."
+    ),
+    "scope_warning_check": "Vérifiez le plan avant de le valider.",
     "propose_error": "La demande n'a pas abouti ({code}) : {message}",
     "plan_done": "Plan exécuté. Étapes terminées : {n}.",
     "plan_cancelled": "Étape {n} annulée : les étapes suivantes n'ont pas été lancées.",
@@ -520,6 +553,35 @@ _EN = {
     "left_out_many": (
         "The model no longer sees {n} result layers from this session: {names}."
     ),
+    "scope_one_object": "1 feature",
+    "scope_objects": "{n} features",
+    "scope_filter": "{field} {op} “{value}”",
+    "scope_op_contains": "contains",
+    "scope_op_begins_with": "begins with",
+    "scope_layer_all": "Works on all {n} features of “{layer}”.",
+    "scope_layer_one": "Works on 1 feature of “{layer}”.",
+    "scope_layer_empty": "Works on “{layer}”, where no feature is counted.",
+    "scope_layer": "Works on the layer “{layer}”.",
+    "scope_select": "Out of the {objects} of “{layer}”, keeps those where {filter}.",
+    "scope_select_kept": "Out of the {objects} of “{layer}”, keeps {kept}: {filter}.",
+    "scope_select_kept_none": "Out of the {objects} of “{layer}”, keeps none: {filter}.",
+    "scope_select_layer": "Keeps the features of “{layer}” where {filter}.",
+    "scope_step_kept": "Works on {objects} (result of step {k}): {filter}.",
+    "scope_step_kept_none": "Works on no feature (result of step {k}): {filter}.",
+    "scope_step_filter_before": (
+        "Works on the result of step {k}: the features of “{layer}” where {filter} "
+        "({objects} before the filter)."
+    ),
+    "scope_step_filter": "Works on the result of step {k}: the features where {filter}.",
+    "scope_step_from": (
+        "Works on the result of step {k}, taken from “{layer}” ({objects} at the start)."
+    ),
+    "scope_step": "Works on the result of step {k}.",
+    "scope_warning": (
+        "⚠ Step {step}: the request names “{value}”, but this step works on all {n} "
+        "features of “{layer}”, not only on “{value}”."
+    ),
+    "scope_warning_check": "Check the plan before approving it.",
     "propose_error": "The request did not succeed ({code}): {message}",
     "plan_done": "Plan run. Steps done: {n}.",
     "plan_cancelled": "Step {n} cancelled: the following steps were not started.",

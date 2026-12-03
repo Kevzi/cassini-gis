@@ -25,6 +25,7 @@ pub mod layer_name;
 pub mod out_of_catalogue;
 pub mod plan;
 pub mod plan_completion;
+pub mod plan_scope;
 pub mod point;
 pub mod raster_path;
 pub mod recipe;
