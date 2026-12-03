@@ -764,6 +764,82 @@ class AtlasFramingTest(unittest.TestCase):
         self.assertEqual(calls["setUnitLabel"], ("m",))
 
 
+class PageFramesTest(unittest.TestCase):
+    """Places des éléments par orientation (`page_frames`, bogue 5 du backlog)."""
+
+    BEFORE = {  # places du paysage A4 d'avant le gabarit portrait
+        "title": (10, 6, 277, 14),
+        "header": (10, 0.8, 277, 4.8),
+        "footer": (10, 205, 277, 4.6),
+        "map": (10, 22, 200, 160),
+        "legend": (215, 22, 72, 173),
+        "scalebar": (10, 185, 80, 12),
+        "arrow": (193, 24, 15, 15),
+        "squares": (142, 167, 66, 14),
+        "sources": (10, 198, 277, 10),
+        "sources_footer": (10, 197, 277, 7.6),
+    }
+
+    def assertFramesEqual(self, actual, expected):
+        self.assertEqual(set(actual) - {"font"}, set(expected))
+        for key, rect in expected.items():
+            for a, e in zip(actual[key], rect):
+                self.assertAlmostEqual(a, e, places=2, msg=key)
+
+    @staticmethod
+    def overlap(a, b):
+        return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+    def test_a4_landscape_keeps_the_places_of_before(self):
+        for page in (None, ("a4", "landscape")):
+            frames = layout_export.page_frames(page)
+            self.assertFramesEqual(frames, self.BEFORE)
+            self.assertEqual(frames["font"], 1)
+
+    def test_a3_landscape_is_the_old_places_in_proportion(self):
+        fx, fy = 420.0 / 297.0, 297.0 / 210.0
+        expected = {k: (x * fx, y * fy, w * fx, h * fy) for k, (x, y, w, h) in self.BEFORE.items()}
+        frames = layout_export.page_frames(("a3", "landscape"))
+        self.assertFramesEqual(frames, expected)
+        self.assertAlmostEqual(frames["font"], min(fx, fy))
+
+    def test_a4_portrait_puts_the_map_first_and_the_legend_under_it(self):
+        frames = layout_export.page_frames(("a4", "portrait"))
+        width, height = 210.0, 297.0
+        self.assertEqual(frames["font"], 1)
+        mx, my, mw, mh = frames["map"]
+        self.assertGreaterEqual(mw * mh / (width * height), 0.55)
+        for key in ("legend", "scalebar"):
+            self.assertGreaterEqual(frames[key][1], my + mh, key)
+        for key, rect in frames.items():
+            if key == "font":
+                continue
+            x, y, w, h = rect
+            self.assertGreaterEqual(x, 0, key)
+            self.assertGreaterEqual(y, 0, key)
+            self.assertLessEqual(x + w, width, key)
+            self.assertLessEqual(y + h, height, key)
+        # Sans pied de page, puis avec : aucun chevauchement.
+        for keys in (("map", "legend", "scalebar", "title", "sources"),
+                     ("map", "legend", "scalebar", "title", "header", "sources_footer", "footer")):
+            for i, a in enumerate(keys):
+                for b in keys[i + 1:]:
+                    self.assertFalse(self.overlap(frames[a], frames[b]), (a, b))
+        # Flèche du nord et carrés MGRS : dans le cadre de la carte.
+        for key in ("arrow", "squares"):
+            x, y, w, h = frames[key]
+            self.assertTrue(mx <= x and x + w <= mx + mw and my <= y and y + h <= my + mh, key)
+
+    def test_a3_portrait_is_the_a4_portrait_in_proportion(self):
+        a4 = layout_export.page_frames(("a4", "portrait"))
+        a3 = layout_export.page_frames(("a3", "portrait"))
+        # A3 = A4 × √2, aux arrondis des formats près : chaque axe a son facteur.
+        fx, fy = 297.0 / 210.0, 420.0 / 297.0
+        expected = {k: (r[0] * fx, r[1] * fy, r[2] * fx, r[3] * fy) for k, r in a4.items() if k != "font"}
+        self.assertFramesEqual(a3, expected)
+        self.assertAlmostEqual(a3["font"], min(fx, fy))
+
+
 class LegendFitTest(unittest.TestCase):
     """Choix de l'essai qui fait tenir la légende dans sa colonne (`choose_legend_step`)."""
 

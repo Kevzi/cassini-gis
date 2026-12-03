@@ -497,8 +497,10 @@ Recette manuelle de `layout.export_pdf` [ticket 12] (jeu `../donnees-test-cassin
 5. Cadre vide : déplacez la carte de QGIS loin de toute donnée, puis lancez avec `scale`
    25000 : `layout.empty` (« déplacez la vue de QGIS sur les données »), aucun fichier.
 6. Format, orientation et carroyage [epic 11, entrée 11] : `page_size` vaut `a4` (défaut),
-   `a3`, `a2`, `a1` ou `a0`, `orientation` vaut `landscape` (défaut) ou `portrait` ; les
-   éléments gardent leur place en proportion de la page. `grid` pose une grille sur la
+   `a3`, `a2`, `a1` ou `a0`, `orientation` vaut `landscape` (défaut) ou `portrait`. Le
+   paysage garde sa mise en page, en proportion de la page ; le portrait a la sienne : la carte sur toute la largeur
+   (190 × 190 mm en A4), la barre d'échelle et la légende sous la carte, côte à côte, les
+   sources en bas (sonde `tests/probe_layout_portrait.py`). `grid` pose une grille sur la
    carte, à saisir en JSON : `{"kind": "projected", "epsg": 32631, "interval": {"value": 1,
    "unit": "km"}}` trace un carroyage UTM 31 N au kilomètre (étiquettes en décimal),
    `{"kind": "degrees", "interval": {"value": 0.01, "unit": "deg"}}` un

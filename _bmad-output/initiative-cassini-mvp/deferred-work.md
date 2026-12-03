@@ -1480,3 +1480,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-une-couche-ajoutee-se-pose-au-dessus-de-tout-et-masque-la-carte-plan.md`
   summary: Un raster ouvert par `layer.add` (`raster`) se pose toujours en tête de l'arbre et cache les couches vecteur déjà au projet sur la carte et le PDF qui suivent.
   evidence: Hors du bogue 3, qui ne vise que les polygones ; le rang d'un raster ajouté (sous tous les vecteurs, au-dessus des autres rasters ?) et son rendu (opacité) demandent une décision du propriétaire, un MNT étant souvent ouvert pour être vu en fond.
+
+## Deferred from: bogue 5 du backlog (PDF en portrait, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-en-a4-portrait-la-carte-n-occupe-qu-une-petite-part-de-la-page-plan.md`
+  summary: Un journal écrit avant le gabarit portrait, pour un export en `orientation: portrait` avec un carroyage serré, peut diverger au rejeu (`replay.diverged`) : la carte a changé de taille (190 × 190 mm au lieu de 141 × 226 mm en A4), donc `grid_readability` peut garder un autre pas d'étiquettes et `warnings` changer.
+  evidence: Les clés du résultat ne changent pas ; seul `warnings` peut différer, comme au bogue 2 (même décision à prendre par le propriétaire). Le paysage n'est pas touché (rendus PNG A4 et A3 identiques à l'octet près à ceux d'avant).
