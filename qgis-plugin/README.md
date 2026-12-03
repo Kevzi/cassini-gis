@@ -140,10 +140,13 @@ commande) :
    intact. Un `crs` qui contredit celui du fichier donne `layer.crs_conflict`.
 5. Une couche de polygones (bogue 3 du backlog) se pose juste au-dessus de la première
    couche cochée qui n'est ni de points, ni de lignes, ni un tableau sans géométrie (un
-   raster, une autre surface, un maillage…), dans son groupe, et non en tête ; sans style propre au fichier, son remplissage est
-   transparent (même teinte à 25 %) avec un contour opaque, et la carte se voit au
-   travers. Sonde automatique :
-   `python-qgis-ltr.bat qgis-plugin/tests/probe_layer_add_surface.py`.
+   raster, une autre surface, un maillage…), dans son groupe, et non en tête ; une surface
+   déjà posée au-dessus de points ou de lignes est passée (bogue 7). Sans style propre au
+   fichier, son remplissage est transparent (même teinte à 25 %) avec un contour opaque, et
+   la carte se voit au travers. La même règle range une sortie de polygones d'une analyse et
+   un GeoJSON écrit par le noyau (`layer.open_vector`). Sondes automatiques :
+   `python-qgis-ltr.bat qgis-plugin/tests/probe_layer_add_surface.py`, et le contrôle
+   « bogue 7 » de `probe_pdf_charge.py`.
 
 Recette manuelle du CSV et du GeoParquet [9.6] (jeu `../donnees-test-cassini/`) :
 

@@ -6,14 +6,17 @@ rend son id, son SCR et si QGIS la reprojette. Le fichier n'est jamais modifié 
 la couche garde son SCR : la reprojection est celle de QGIS (AD-19).
 
 Une couche de polygones ne se pose pas en tête de l'arbre, où son aplat cacherait la
-carte (bogue 3 du backlog) : elle est insérée juste au-dessus de la première couche
-dessinée qui n'est ni de points, ni de lignes, ni sans géométrie (`surface_slot`), donc
-au-dessus des rasters et des autres surfaces mais sous les lignes et les points, dans le
-groupe de cette couche. Si le fichier n'apporte pas son propre style, le symbole par
+carte (bogue 3 du backlog) : elle est insérée juste au-dessus de la première couche dessinée
+qui n'est ni de points, ni de lignes, ni sans géométrie (`surface_slot`), donc au-dessus des
+rasters et des autres surfaces mais sous les lignes et les points, dans le groupe de cette
+couche ; une surface déjà posée au-dessus de points ou de lignes (projet d'avant, choix de
+l'utilisateur) n'y fait pas monter la nouvelle (bogue 7). Si le fichier n'apporte pas son propre style, le symbole par
 défaut de QGIS est éclairci (`soft_fill`) : même teinte, remplissage à 25 % d'opacité,
 contour opaque. C'est un rendu initial, comme le symbole au hasard que QGIS pose
 déjà : le noyau le remplace quand il dicte `layer.set_style` ou `layer.arrange`. Les
 couches de points, de lignes, les tableaux et les rasters se posent en tête, comme avant.
+La même règle (`place_vector`) range les sorties de polygones d'une analyse et les GeoJSON
+écrits par le noyau (bogue 7 du backlog).
 
 Le travail avance par un ordonnanceur (par défaut `QTimer.singleShot`), jamais par
 une attente. L'accès à QGIS passe par un « fond » injectable : `QgisBackend` est
@@ -59,12 +62,18 @@ def surface_slot(kinds):
     """Rang où insérer une couche de polygones parmi les couches de l'arbre, de haut en bas.
 
     `kinds` donne le genre de chaque couche (`point`, `line`, `none` pour un tableau sans
-    géométrie, `polygon`, `raster`, `other`). Rend l'index de la première couche qui n'est ni
-    de points, ni de lignes, ni sans géométrie : la nouvelle couche se pose juste au-dessus.
-    Rend `len(kinds)` s'il n'y en a aucune : elle va alors en bas."""
+    géométrie ou une couche non dessinée, `polygon`, `raster`, `other`). Rend l'index de la
+    première couche qui n'est ni de points, ni de lignes, ni sans géométrie : la nouvelle couche
+    se pose juste au-dessus. Une surface posée au-dessus d'une couche de points ou de lignes
+    (projet d'avant, choix de l'utilisateur) est passée : elle ne fait pas monter la nouvelle
+    au-dessus des points et des lignes (bogue 7) ; un raster en tête reste, lui, une référence,
+    sinon la nouvelle passerait dessous, invisible. Rend `len(kinds)` s'il n'y en a aucune :
+    elle va alors en bas."""
+    lowest = max((i for i, kind in enumerate(kinds) if kind in ("point", "line")), default=-1)
     for index, kind in enumerate(kinds):
-        if kind not in ABOVE_SURFACES:
-            return index
+        if kind in ABOVE_SURFACES or (kind == "polygon" and index < lowest):
+            continue
+        return index
     return len(kinds)
 
 
@@ -74,6 +83,17 @@ def soft_fill(rgba):
     `SOFT_FILL_ALPHA`, contour opaque."""
     r, g, b = rgba[0], rgba[1], rgba[2]
     return (r, g, b, SOFT_FILL_ALPHA), (r, g, b, 255)
+
+
+def place_vector(backend, layer):
+    """Ajoute au projet une couche vecteur à géométrie et rend son id : une couche de polygones
+    est éclaircie (`soften`) et rangée avec les surfaces (`add_surface`), toute autre se pose en
+    tête (`add`). Règle du bogue 3, partagée avec les sorties d'analyse (`analysis.py`) et les
+    GeoJSON du noyau (`vector_output.py`) depuis le bogue 7. Un tableau n'y passe pas."""
+    if backend.is_polygon(layer):
+        backend.soften(layer)
+        return backend.add_surface(layer)
+    return backend.add(layer)
 
 
 class QgisBackend:
@@ -178,7 +198,8 @@ class QgisBackend:
         }.get(layer.geometryType(), "other")
 
     def add_surface(self, layer):
-        """Ajoute la couche juste au-dessus de la première surface de l'arbre (`surface_slot`),
+        """Ajoute la couche juste au-dessus de la première surface ou du premier raster de l'arbre
+        (`surface_slot`),
         dans le groupe de celle-ci ; en bas de la racine s'il n'y en a aucune."""
         from qgis.core import QgsLayerTree, QgsProject
 
@@ -308,12 +329,8 @@ class LayerAddGesture:
             raise GestureError(CANCELLED, "Geste annulé.")
         source_crs = "" if is_table else self._resolve_crs(layer)  # un tableau n'a pas de SCR
         project_crs = backend.project_crs()
-        if not is_table and backend.is_polygon(layer):
-            # Une surface se range avec les surfaces et laisse voir la carte (bogue 3).
-            backend.soften(layer)
-            layer_id = backend.add_surface(layer)
-        else:
-            layer_id = backend.add(layer)
+        # Une surface se range avec les surfaces et laisse voir la carte (bogue 3).
+        layer_id = backend.add(layer) if is_table else place_vector(backend, layer)
         return {
             "kind": "vector",
             "layer_id": layer_id,

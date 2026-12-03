@@ -13,7 +13,10 @@ dans son fichier : une image RVB, un MNT et son ombrage (GeoTIFF), six surfaces 
 30 classes, quatre surfaces simples, un réseau dense (routes, chemins, voie ferrée, rivières), des
 points étiquetés, un tableau sans géométrie, un GeoPackage de limites couvrant toute l'emprise
 ouvert par le vrai geste `layer.add`, puis — comme après des plans — une couverture de petits
-sites et trois sorties encore sous leur nom de fichier (« 100-analysis.dissolve »).
+sites, trois sorties encore sous leur nom de fichier (« 100-analysis.dissolve »), posées en tête
+avec le symbole plein de QGIS comme dans un projet d'avant le bogue 7 ; enfin le décompte des
+villages par commune, produit par le vrai geste `analysis.count_points_in_polygon`, et un GeoJSON
+de polygones écrit comme par le noyau, ouvert par le vrai geste `layer.open_vector`.
 
 Exports par les vrais gestes, chacun relevé juste avant (légende, grilles) et juste après
 (places des éléments) l'écriture du PDF :
@@ -31,6 +34,9 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   étiquetée, trait par défaut, aucun avertissement ;
 - [bogue 3] la couche ajoutée par `layer.add` n'est au-dessus d'aucune couche de points ou de
   lignes, et son remplissage laisse voir la carte ;
+- [bogue 7] de même pour les résultats de polygones d'un plan précédent (décompte des villages
+  par commune, GeoJSON du noyau), que l'export suivant ne met pas en évidence, malgré les
+  sorties opaques déjà posées au-dessus des points ;
 - [bogue 4] chaque page d'atlas : marge d'au moins 10 % de l'entité de chaque côté, entité sur au
   plus 75 % du cadre, barre d'échelle de 20 à 80 mm aux graduations distinctes ; le geste écrit
   un PDF d'une page par site ;
@@ -43,6 +49,7 @@ de la vérification (CLAUDE.md §8, « PDF vérifié »). Termine par `RÉSULTAT
 """
 
 import array
+import json
 import math
 import os
 import random
@@ -102,6 +109,7 @@ QgsApplication.processingRegistry().addProvider(QgsNativeAlgorithms())
 import analysis  # noqa: E402
 import layer_add  # noqa: E402
 import layout_export  # noqa: E402
+import vector_output  # noqa: E402
 
 EPSG = 32631
 X0, Y0, SPAN = 480000, 4800000, 60000  # emprise du projet : 60 × 60 km en UTM 31N
@@ -355,6 +363,7 @@ def build():
     layer = open_vector(write_vector("villages", "Point", villages, [("nom", "string")]), "villages")
     simple(layer, {"color": "20,20,20,255", "size": "1.8"})
     labelled(layer, "nom")
+    state["villages"] = layer
     sommets = [("POINT(%d %d)" % (X0 + 3700 * (k % 16) + 900, Y0 + 5300 * (k // 2 % 11) + 1500),
                 ["%d m" % (900 + 37 * k)]) for k in range(15)]
     layer = open_vector(write_vector("sommets", "Point", sommets, [("alt", "string")]), "sommets")
@@ -381,7 +390,7 @@ def build():
     for step, name, wkt in ((100, "100-analysis.dissolve", box(X0 + 36000, Y0 + 8000, 6000, 4000)),
                             (101, "101-analysis.buffer", box(X0 + 6000, Y0 + 47000, 3000, 3000)),
                             (102, "102-terrain.viewshed-visible", box(X0 + 44000, Y0 + 44000, 5000, 7000))):
-        open_vector(write_vector(name, "Polygon", [(wkt, [])]), name)
+        open_vector(write_vector(name, "Polygon", [(wkt, [])]), name)  # en tête, opaques : projet d'avant
     state["sites"] = sites
     return limits
 
@@ -449,20 +458,59 @@ def check_reasonable_grid(label, row, result):
           ([(g["interval"], g["labels"], g["width"]) for g in grids], (result or {}).get("warnings")))
 
 
-def check_added_surface(limits):
+def check_added_surface(limits, bug=3, what="la couche ajoutée"):
     tree = [(n.layer(), n.isVisible()) for n in project.layerTreeRoot().findLayers()]
     names = [layer.name() for layer, _ in tree]
     index = names.index(limits.name())
     above = [layer.name() for layer, visible in tree[index + 1:]
              if visible and isinstance(layer, QgsVectorLayer)
              and layer.geometryType() in (Qgis.GeometryType.Point, Qgis.GeometryType.Line)]
-    check(3, "la couche ajoutée est sous les points et les lignes", not above,
+    check(bug, "%s est sous les points et les lignes" % what, not above,
           "au-dessus de %s" % above)
-    fill = limits.renderer().symbol().symbolLayer(0).fillColor() if limits.renderer().symbol() else None
-    opacity = limits.renderer().symbol().opacity() if limits.renderer().symbol() else 1.0
-    alpha = fill.alpha() * opacity if fill is not None else 255
-    check(3, "le remplissage de la couche ajoutée laisse voir la carte (alpha %d)" % alpha, alpha < 200)
-    print("       ordre (haut → bas) : %s" % names)
+    symbol = limits.renderer().symbol() if isinstance(limits.renderer(), QgsSingleSymbolRenderer) else None
+    fill = symbol.symbolLayer(0).fillColor() if symbol is not None else None
+    alpha = fill.alpha() * symbol.opacity() if fill is not None else 255
+    check(bug, "%s : son remplissage laisse voir la carte (alpha %d)" % (what, alpha), alpha < 200)
+    if bug == 3:
+        print("       ordre (haut → bas) : %s" % names)
+
+
+def count_villages(then):
+    """Comme un plan précédent : décompte des villages par commune par le vrai geste, sortie
+    écrite dans le dossier des données et ajoutée au projet par le geste lui-même."""
+    out = os.path.join(data_dir, "103-analysis.count_points_in_polygon.gpkg")
+    gesture = analysis.ProcessingGesture(analysis.ALGORITHMS["analysis.count_points_in_polygon"])
+    keep.append(gesture)
+
+    def done(result=None, error=None):
+        layer = project.mapLayer(result["layer_id"]) if error is None else None
+        check(7, "le geste analysis.count_points_in_polygon produit le décompte", layer is not None,
+              error and (error.code, error.message))
+        state["count"] = layer
+        QTimer.singleShot(0, protect(lambda: open_core_geojson(then)))
+
+    gesture.start({"layer_id": state["limits"].id(), "points_layer_id": state["villages"].id(), "out": out}, done)
+
+
+def open_core_geojson(then):
+    """Comme un plan précédent : un GeoJSON de polygones écrit par le noyau (membre `crs` de 2008),
+    ouvert par le vrai geste `layer.open_vector`."""
+    path = os.path.join(data_dir, "104-terrain.viewshed-visible.geojson")
+    ring = [[X0 + 20000, Y0 + 15000], [X0 + 45000, Y0 + 15000], [X0 + 45000, Y0 + 38000],
+            [X0 + 20000, Y0 + 38000], [X0 + 20000, Y0 + 15000]]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"type": "FeatureCollection",
+                   "crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:EPSG::%d" % EPSG}},
+                   "features": [{"type": "Feature", "properties": {},
+                                 "geometry": {"type": "Polygon", "coordinates": [ring]}}]}, f)
+    calls = []
+    vector_output.LayerOpenVectorGesture(schedule=lambda fn: fn()).start(
+        {"path": path}, lambda result=None, error=None: calls.append((result, error)))
+    layer = (project.mapLayer(calls[0][0]["layer_id"])
+             if len(calls) == 1 and calls[0][1] is None else None)
+    check(7, "le geste layer.open_vector ouvre le GeoJSON du noyau", layer is not None, calls)
+    state["geojson"] = layer
+    then()
 
 
 def _bottom(r):
@@ -652,11 +700,24 @@ def protect(fn):
 
 def start():
     limits = build()
+    if limits is None:
+        check(7, "les limites, entrée du décompte, sont ouvertes", False)
+        loaded()
+        return
+    state["limits"] = limits
+    count_villages(loaded)
+
+
+def loaded():
     layers = project.mapLayers().values()
     print("Projet : %d couches, dossier %s" % (len(layers), out_dir))
     check(0, "projet chargé : au moins 25 couches", len(layers) >= 25, len(layers))
-    if limits is not None:
-        check_added_surface(limits)
+    if state.get("limits") is not None:
+        check_added_surface(state["limits"])
+    for key, what in (("count", "le résultat d'analyse d'un plan précédent"),
+                      ("geojson", "le GeoJSON du noyau d'un plan précédent")):
+        if state.get(key) is not None:
+            check_added_surface(state[key], 7, what)
     state["spatial"] = sorted(layer.id() for layer in layers
                               if not (isinstance(layer, QgsVectorLayer) and not layer.isSpatial()))
     run(0)

@@ -397,6 +397,16 @@ class LayerAddTest(unittest.TestCase):
             self.assertIsNone(error)
             self.assertEqual((len(b.added), b.surfaces, b.softened), (1, [], []))
 
+    def test_place_vector_is_the_shared_rule_for_analysis_outputs(self):
+        # Bogue 7 : la règle que les sorties d'analyse et les GeoJSON du noyau partagent avec
+        # `layer.add` — polygones éclaircis et rangés avec les surfaces, le reste en tête.
+        b = FakeBackend(polygon=True)
+        self.assertEqual(layer_add.place_vector(b, "sortie"), "layer_1")
+        self.assertEqual((b.softened, b.surfaces), (["sortie"], ["sortie"]))
+        b = FakeBackend(polygon=False)
+        self.assertEqual(layer_add.place_vector(b, "lignes"), "layer_1")
+        self.assertEqual((b.added, b.softened, b.surfaces), (["lignes"], [], []))
+
     def test_surface_slot(self):
         slot = layer_add.surface_slot
         # Reproduction : points, routes, image -> sous les routes, au-dessus de l'image.
@@ -410,8 +420,16 @@ class LayerAddTest(unittest.TestCase):
         self.assertEqual(slot([]), 0)
         # Un genre inconnu (maillage, nuage de points…) est traité comme un fond.
         self.assertEqual(slot(["line", "other"]), 1)
-        # Une surface en tête : la nouvelle se pose au-dessus d'elle, donc en tête.
-        self.assertEqual(slot(["polygon", "point"]), 0)
+        # Bogue 7 : une surface au-dessus des points (projet d'avant, choix de l'utilisateur)
+        # ne fait pas monter la nouvelle ; elle se pose sous la plus basse ligne ou le plus bas point.
+        self.assertEqual(slot(["polygon", "point"]), 2)
+        self.assertEqual(slot(["polygon", "point", "polygon", "line", "polygon", "raster"]), 4)
+        self.assertEqual(slot(["polygon", "line", "raster"]), 2)
+        # Un raster en tête (orthophoto, sortie raster ouverte après les points) reste une
+        # référence : la nouvelle surface se pose au-dessus, sinon elle serait invisible.
+        self.assertEqual(slot(["raster", "point", "line"]), 0)
+        self.assertEqual(slot(["raster", "point", "polygon"]), 0)
+        self.assertEqual(slot(["polygon", "raster", "point"]), 1)
 
     def test_soft_fill_keeps_the_hue_and_lets_the_map_show(self):
         fill, stroke = layer_add.soft_fill((183, 72, 75, 255))

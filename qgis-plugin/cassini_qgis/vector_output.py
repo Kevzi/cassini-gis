@@ -6,7 +6,8 @@ couche d'origine hors de la carte, comme `layer.open_raster` (ticket 4.9).
 
 Aucune décision ici : le chemin absolu est celui que le noyau donne (AD-9, AD-10), la couche
 est nommée du radical du fichier. Chaque ordre ajoute une couche neuve, même si le fichier est
-déjà ouvert. Le système est celui que déclare le fichier (membre `crs` de 2008), lu par le
+déjà ouvert ; une couche de polygones se range avec les surfaces et laisse voir la carte, comme
+une couche ajoutée par `layer.add` (`layer_add.place_vector`, bogue 7). Le système est celui que déclare le fichier (membre `crs` de 2008), lu par le
 pilote OGR de QGIS. Ce pilote prend WGS84 en silence quand le membre manque ou nomme un code
 qu'il ne connaît pas : le geste compare donc le système lu par QGIS au code déclaré, et refuse
 toute différence. Un fichier absent, illisible, sans système déclaré ou dont QGIS ne reconnaît
@@ -23,9 +24,11 @@ import re
 
 try:  # importé à plat par les tests, en paquet par QGIS
     from .gestures import GestureError
+    from .layer_add import QgisBackend as _PlacingBackend, place_vector
     from .open_output import INVALID, OpenOutputGesture
 except ImportError:  # pragma: no cover
     from gestures import GestureError
+    from layer_add import QgisBackend as _PlacingBackend, place_vector
     from open_output import INVALID, OpenOutputGesture
 
 # Forme du membre `crs` qu'écrit l'écrivain du noyau (AD-30).
@@ -69,7 +72,11 @@ class QgisBackend:
         authid = crs.authid() if crs.isValid() else ""
         if not authid or authid != expected_crs:
             return None
-        QgsProject.instance().addMapLayer(layer)
+        if layer.isSpatial():
+            # Une sortie de polygones se range avec les surfaces (`place_vector`, bogue 7).
+            place_vector(_PlacingBackend(), layer)
+        else:
+            QgsProject.instance().addMapLayer(layer)
         return layer.id(), authid
 
 
