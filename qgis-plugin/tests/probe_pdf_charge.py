@@ -23,8 +23,8 @@ Exports par les vrais gestes, chacun relevé juste avant (légende, grilles) et 
 (places des éléments) l'écriture du PDF :
 
     a3-paysage, a4-portrait, utm-1-km, utm-10-km, graticule-0-01, mgrs-10-km-a3 (A3 paysage,
-    carroyage MGRS de 10 km), atlas (pages relevées par `mount_atlas`, PDF écrit par
-    `layout.export_atlas`).
+    carroyage MGRS de 10 km), a3-deplie (A3 paysage, légende qui tient sans repli), atlas (pages
+    relevées par `mount_atlas`, PDF écrit par `layout.export_atlas`).
 
 Chaque contrôle porte le numéro du bogue qu'il garde :
 
@@ -54,7 +54,10 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   du MNT arrondies (deux décimales au plus pour son écart de 1 355 m) ; chaque page d'atlas ne cite que les couches qu'elle
   dessine (un objet dans le cadre de la page pour une couche vecteur) ;
 - [bogue 12] le décompte et le GeoJSON posés par les vrais gestes portent le nom que le noyau
-  leur donne, que la légende garde ; leur résultat garde le radical du fichier.
+  leur donne, que la légende garde ; leur résultat garde le radical du fichier ;
+- [bogue 15] aucune légende (exports sans `focus`, pages d'atlas) n'écrit l'intitulé de bande de
+  QGIS (« Band 1 (Gray) ») sous un raster ; l'export « a3-deplie » (occupations masquées le temps
+  de l'export) garde une légende dépliée, où le MNT et l'ombrage ont leur rampe.
 
 Chaque PDF est rendu en PNG à côté (GDAL, 60 dpi, une image par page) : les regarder fait partie
 de la vérification (CLAUDE.md §8, « PDF vérifié »). Termine par `RÉSULTAT : OK` ou
@@ -135,6 +138,8 @@ DATA = (X0, Y0, X0 + SPAN, Y0 + SPAN)
 COUNT_NAME = "Nombre de villages par limites (étape 103)"
 GEOJSON_NAME = "Champ de vision, rayon 12 km (étape 104)"
 TECHNICAL = re.compile(r"^\d+-[a-z][a-z0-9_]*\.[a-z0-9_.]+")
+# Intitulé de bande que QGIS pose sous un raster (« Band 1 (Gray) ») : jamais dans la légende (bogue 15).
+BAND_LABEL = re.compile(r"^Bande? \d+ ?[(:]")  # « Band 1 (Gray) », « Band 1: altitude (Gray) »
 # Écart minimal, sur la page, entre deux étiquettes d'une même grille : seuil de séparation relevé
 # sous QGIS 3.44.15 sur ce projet (2026-12-03) — l'ancien code étiquette tous les 1,9 à 2,7 mm, le
 # code corrigé tous les 9,5 à 13 mm ; 6 mm sépare franchement les deux.
@@ -261,7 +266,7 @@ def check_sources(label, row):
 
 def _spy_export(self, *args, **kwargs):
     layout = self.layout()
-    row = {"legend": None, "grids": [], "labels": []}
+    row = {"legend": None, "grids": [], "labels": [], "legend_step": state.pop("legend_step", None)}
     for item in layout.items():
         if isinstance(item, QgsLayoutItemLegend):
             row["legend_rows"] = _legend_rows(item)
@@ -294,6 +299,17 @@ def _spy_export(self, *args, **kwargs):
 
 _export_to_pdf = QgsLayoutExporter.exportToPdf
 QgsLayoutExporter.exportToPdf = _spy_export
+
+
+def _spy_fit_legend(*args, **kwargs):
+    """Relève l'essai de légende retenu (replié ou non) pour la capture de l'export qui suit."""
+    result = _fit_legend(*args, **kwargs)
+    state["legend_step"] = result[0]
+    return result
+
+
+_fit_legend = layout_export.fit_legend
+layout_export.fit_legend = _spy_fit_legend
 
 
 # -- données synthétiques ----------------------------------------------------------------------
@@ -521,6 +537,36 @@ def check_legend(label, rows):
     point = QLocale().decimalPoint()  # le séparateur des milliers ne compte pas
     long = [text for text in ramps if point in text and len(text.rsplit(point, 1)[1]) > 2]
     check(10, "%s : bornes de rampe arrondies %s" % (label, ramps), ramps and not long, long)
+
+
+def check_band_labels(label, rows):
+    """Bogue 15 : aucun intitulé de bande dans la légende (la rampe du MNT reste : bogue 10)."""
+    bands = [(row["name"], text) for row in rows for text in [row["name"]] + row["texts"]
+             if BAND_LABEL.match(text)]
+    check(15, "%s : aucun intitulé « Band N (…) » dans la légende" % label, not bands, bands[:6])
+
+
+# Couches masquées le temps de l'export « a3-deplie » : sans leurs 180 classes, la légende tient
+# sans repli, et un repli ôterait de lui-même l'intitulé de bande (bogue 15).
+UNFOLD_HIDDEN = ["occupation %d" % n for n in range(6)]
+
+
+def set_visible(names, visible):
+    root = project.layerTreeRoot()
+    for layer in project.mapLayers().values():
+        if layer.name() in names:
+            root.findLayer(layer.id()).setItemVisibilityChecked(visible)
+
+
+def check_unfolded(label, row):
+    """Bogue 15 : la légende de « a3-deplie » n'est pas repliée (essai de `fit_legend` relevé) et
+    le MNT et l'ombrage y gardent leur rampe."""
+    rows = row.get("legend_rows") or []
+    step = row.get("legend_step")
+    rasters = {r["layer"].name(): r["symbols"] for r in rows if r["layer"].name() in ("mnt-25m", "ombrage")}
+    check(15, "%s : légende dépliée (essai %s), MNT et ombrage avec leur rampe %s" % (label, step, rasters),
+          step is not None and not step[2] and len(rasters) == 2 and all(n >= 1 for n in rasters.values()),
+          [(r["name"], r["texts"]) for r in rows][:12])
 
 
 def label_gaps(row):
@@ -758,6 +804,7 @@ def check_atlas_legend(nom, layout, extent):
                 absent.append(row["name"])
     check(10, "atlas « %s » : légende de %d couches, toutes dessinées sur la page" % (nom, len(rows)),
           rows and not absent and len(rows) < len(state["spatial"]), absent)
+    check_band_labels("atlas « %s »" % nom, rows)
 
 
 def page_count(path):
@@ -787,6 +834,8 @@ CASES = [
     ("mgrs-10-km-a3", {"page_size": "a3", "orientation": "landscape",
                        "grid": {"kind": "mgrs", "interval": {"value": 10, "unit": "km"}, "epsg": EPSG,
                                 "squares": ["31T DJ", "31T EJ"]}}, "mgrs"),
+    # Bogue 15 : légende dépliée (voir `UNFOLD_HIDDEN`).
+    ("a3-deplie", {"page_size": "a3"}, "unfolded"),
 ]
 
 
@@ -803,7 +852,7 @@ def run(index):
     def done(result=None, error=None):
         try:
             if error is not None or len(captures) == before:
-                check({"legend": 1, "portrait": 5, "mgrs": 8}.get(kind, 2), "%s : export" % label, False,
+                check({"legend": 1, "portrait": 5, "mgrs": 8, "unfolded": 15}.get(kind, 2), "%s : export" % label, False,
                       error and (error.code, error.message))
             else:
                 pdfs.append(out)
@@ -811,6 +860,9 @@ def run(index):
                 row = captures[-1]
                 check_scalebar(label, row)
                 check_sources(label, row)
+                check_band_labels(label, row.get("legend_rows") or [])
+                if kind == "unfolded":
+                    check_unfolded(label, row)
                 if kind in ("legend", "portrait"):
                     check_legend(label, row.get("legend_rows"))
                 if kind == "portrait":
@@ -826,9 +878,19 @@ def run(index):
         except Exception:
             traceback.print_exc(file=sys.stdout)
             check(0, "%s : aucune exception" % label, False)
+        if kind == "unfolded":
+            set_visible(UNFOLD_HIDDEN, True)
         QTimer.singleShot(0, protect(lambda: run(index + 1)))
 
-    gesture.start(dict({"title": "Projet chargé — occupation, réseau et sites", "out": out}, **extra), done)
+    state.pop("legend_step", None)  # l'essai relevé est celui de cet export, jamais d'un autre
+    if kind == "unfolded":
+        set_visible(UNFOLD_HIDDEN, False)
+    try:
+        gesture.start(dict({"title": "Projet chargé — occupation, réseau et sites", "out": out}, **extra), done)
+    except BaseException:
+        if kind == "unfolded":
+            set_visible(UNFOLD_HIDDEN, True)  # les exports suivants voient tout le projet
+        raise
 
 
 def run_atlas():

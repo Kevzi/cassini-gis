@@ -17,8 +17,8 @@ comme le noyau le lui donne. Contrôles, relevés sur la mise en page juste avan
 4. la carte est cadrée sur le résultat (marge de 5 %) ;
 5. après l'export, les couches du projet ont gardé nom, couleur, visibilité et place ; le projet
    n'a gagné ni couche ni mise en page ;
-6. sans `focus`, la légende et la carte sont celles d'avant (intermédiaires compris, nom de
-   bande gardé) ;
+6. sans `focus`, la légende et la carte sont celles d'avant (intermédiaires compris) ; le nom de
+   bande y est ôté aussi (bogue 15 du backlog) ;
 7. un résultat raster (une copie du MNT, comme une pente ouverte) est posé juste au-dessus du MNT
    de l'utilisateur, sous ses vecteurs, nommé, sans restylage ;
 8. un résultat vecteur qu'un `layer.set_style` antérieur a titré et borné en échelle est dessiné et
@@ -206,7 +206,8 @@ def finish():
         plain_names = [n for n, _, _ in p.get("map_layers", [])]
         check("sans focus : intermédiaires dessinés", tampon.name() in plain_names, plain_names)
         plain_dem = [labels for _, layer, labels in p.get("legend", []) if layer == "mnt"]
-        check("sans focus : la légende du MNT est celle d'avant", plain_dem, plain_dem)
+        check("sans focus : MNT dans la légende, sans intitulé de bande (bogue 15)",
+              plain_dem and not any("Band" in str(t) or "Bande" in str(t) for t in plain_dem[0]), plain_dem)
         r = seen.get(out_raster, {})
         res_raster = results[2]
         check("export raster et résultat restylé : pas d'erreur", res_raster[1] is None, res_raster)
