@@ -2564,25 +2564,32 @@ fn the_right_plan_carries_one_object_and_replays_identically() {
                     "feature_count": 1, "crs": "EPSG:2154"}),
         )
     };
-    let order = c.expect_step(&plan_id, 1, "analysis.select_by_attribute");
+    // L'ordre d'une étape, après une relecture éventuelle de l'inventaire (système de la couche,
+    // noms lisibles), à laquelle la fausse extension répond.
+    let next_order = || {
+        let mut order = c.recv();
+        while order["params"]["command"] == "project.inventory" {
+            let mut inventory = scope_inventory();
+            inventory["layers"].as_array_mut().unwrap().push(
+                json!({"layer_id": "l_1", "name": "Étape 1", "crs": "EPSG:2154",
+                        "crs_unit": "m"}),
+            );
+            c.send(reply(&order["id"], inventory));
+            order = c.recv();
+        }
+        order
+    };
+    let notice = c.recv();
+    assert_eq!(notice["method"], "plan.step", "{notice}");
+    let order = next_order();
+    assert_eq!(
+        order["params"]["command"], "analysis.select_by_attribute",
+        "{order}"
+    );
     c.send(answer(&order, 1));
-    let read = {
-        let notice = c.recv();
-        assert_eq!(notice["method"], "plan.step", "{notice}");
-        c.recv()
-    };
-    // Le tampon peut relire l'inventaire (système de la couche) avant son ordre.
-    let order = if read["params"]["command"] == "project.inventory" {
-        let mut inventory = scope_inventory();
-        inventory["layers"].as_array_mut().unwrap().push(
-            json!({"layer_id": "l_1", "name": "Étape 1", "crs": "EPSG:2154",
-                         "crs_unit": "m"}),
-        );
-        c.send(reply(&read["id"], inventory));
-        c.recv()
-    } else {
-        read
-    };
+    let notice = c.recv();
+    assert_eq!(notice["method"], "plan.step", "{notice}");
+    let order = next_order();
     assert_eq!(order["params"]["command"], "analysis.buffer", "{order}");
     c.send(answer(&order, 2));
     let done = c.recv();
@@ -2598,11 +2605,7 @@ fn the_right_plan_carries_one_object_and_replays_identically() {
     let before = std::fs::read(c.dir.join("p.cassini/journal.jsonl")).unwrap();
     c.send(json!({"jsonrpc":"2.0","id":4,"method":"journal.replay"}));
     for step in 1..=2u64 {
-        let mut order = c.recv();
-        if order["params"]["command"] == "project.inventory" {
-            c.send(reply(&order["id"], scope_inventory()));
-            order = c.recv();
-        }
+        let order = next_order();
         assert_eq!(order["method"], "order.execute", "{order}");
         c.send(answer(&order, step));
     }
