@@ -5,7 +5,10 @@ GeoJSON, et le journalise avec le `layer_id` rendu : le rejeu le rejoue et sait 
 couche d'origine hors de la carte, comme `layer.open_raster` (ticket 4.9).
 
 Aucune décision ici : le chemin absolu est celui que le noyau donne (AD-9, AD-10), la couche
-est nommée du radical du fichier. Chaque ordre ajoute une couche neuve, même si le fichier est
+est nommée du nom lisible que le noyau passe dans le champ caché `layer_name` (bogue 12), ou,
+sans lui, du radical du fichier ; le résultat garde le radical sous `name`. Le style par défaut
+que le noyau passe dans le second champ caché `layer_style` (bogue 13) est posé juste après,
+sans jamais faire échouer l'ouverture. Chaque ordre ajoute une couche neuve, même si le fichier est
 déjà ouvert ; une couche de polygones se range avec les surfaces et laisse voir la carte, comme
 une couche ajoutée par `layer.add` (`layer_add.place_vector`, bogue 7). Le système est celui que déclare le fichier (membre `crs` de 2008), lu par le
 pilote OGR de QGIS. Ce pilote prend WGS84 en silence quand le membre manque ou nomme un code
@@ -23,13 +26,15 @@ import os
 import re
 
 try:  # importé à plat par les tests, en paquet par QGIS
-    from .gestures import GestureError
+    from .gestures import LAYER_STYLE, GestureError, layer_label
     from .layer_add import QgisBackend as _PlacingBackend, place_vector
     from .open_output import INVALID, OpenOutputGesture
+    from .style_gestures import apply_default_style
 except ImportError:  # pragma: no cover
-    from gestures import GestureError
+    from gestures import LAYER_STYLE, GestureError, layer_label
     from layer_add import QgisBackend as _PlacingBackend, place_vector
     from open_output import INVALID, OpenOutputGesture
+    from style_gestures import apply_default_style
 
 # Forme du membre `crs` qu'écrit l'écrivain du noyau (AD-30).
 _DECLARED = re.compile(r"urn:ogc:def:crs:EPSG::([1-9][0-9]*)")
@@ -79,6 +84,13 @@ class QgisBackend:
             QgsProject.instance().addMapLayer(layer)
         return layer.id(), authid
 
+    def apply_default_style(self, layer_id, raw):
+        """Pose sur la couche ajoutée le style par défaut que le noyau a composé (`layer_style`,
+        bogue 13) ; refusé ou inapplicable, elle garde son rendu d'avant, sans erreur."""
+        from qgis.core import QgsProject
+
+        return apply_default_style(QgsProject.instance().mapLayer(layer_id), raw)
+
 
 class LayerOpenVectorGesture(OpenOutputGesture):
     UNEXPECTED = "Échec inattendu de l'ouverture du GeoJSON."
@@ -102,10 +114,13 @@ class LayerOpenVectorGesture(OpenOutputGesture):
         if expected is None:
             raise unreadable
         name = os.path.splitext(file_name)[0]
-        added = self._backend.add_vector(path, name, expected)
+        added = self._backend.add_vector(path, layer_label(self._params, name), expected)
         if not added:
             raise unreadable
         layer_id, crs = added
         if not layer_id or crs != expected:
             raise unreadable
+        # Style par défaut composé par le noyau (bogue 13) : appliqué tel quel, jamais une erreur.
+        if self._params.get(LAYER_STYLE) is not None:
+            self._backend.apply_default_style(layer_id, self._params[LAYER_STYLE])
         return {"layer_id": layer_id, "name": name, "crs": crs}

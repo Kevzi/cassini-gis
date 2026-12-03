@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::registry::{Registry, RegistryError, RunsIn};
+use crate::registry::{Registry, RegistryError, RunsIn, LAYER_NAME_FIELD, LAYER_STYLE_FIELD};
 
 /// Quelqu'un qui sait exécuter une commande dont les paramètres sont déjà valides.
 pub trait Executor {
@@ -63,16 +63,51 @@ impl<'a> Router<'a> {
     }
 
     pub fn call(&self, id: &str, params: Value) -> Result<Value, RegistryError> {
+        self.call_placing(id, params, PlacedLayer::default())
+    }
+
+    /// Comme `call`, en donnant à l'exécutant QGIS seul ce que le noyau a composé pour la couche
+    /// que l'ordre pose : son nom lisible (`crate::layer_name`, bogue 12) sous le champ caché
+    /// [`LAYER_NAME_FIELD`], et son style par défaut (`crate::style::layer`, bogue 13) sous
+    /// [`LAYER_STYLE_FIELD`], ajoutés après la validation. Réservé à la session et au rejeu :
+    /// `call` valide strictement, et ces champs donnés par l'appelant y sont des paramètres
+    /// inconnus.
+    pub fn call_placing(
+        &self,
+        id: &str,
+        params: Value,
+        placed: PlacedLayer,
+    ) -> Result<Value, RegistryError> {
         let spec = self
             .registry
             .spec(id)
             .ok_or_else(|| RegistryError::UnknownCommand(id.to_string()))?;
         self.registry.validate_params(id, &params)?;
         match spec.runs_in {
-            Some(RunsIn::Qgis) => self.qgis.execute(id, params),
+            Some(RunsIn::Qgis) => {
+                let mut params = params;
+                if let Value::Object(map) = &mut params {
+                    if let Some(name) = placed.name.filter(|n| !n.trim().is_empty()) {
+                        map.insert(LAYER_NAME_FIELD.to_string(), Value::String(name));
+                    }
+                    if let Some(style) = placed.style {
+                        map.insert(LAYER_STYLE_FIELD.to_string(), style);
+                    }
+                }
+                self.qgis.execute(id, params)
+            }
             _ => self.core.execute(id, params),
         }
     }
+}
+
+/// Ce que le noyau compose, hors du journal, pour la couche que pose un ordre : son nom lisible
+/// (bogue 12) et son style par défaut, enveloppe `{"style", "opacity"?}` (bogue 13). Vide pour un
+/// ordre qui ne pose pas de couche.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlacedLayer {
+    pub name: Option<String>,
+    pub style: Option<Value>,
 }
 
 #[cfg(test)]
@@ -174,6 +209,64 @@ mod tests {
         let out = router.call("test.remote", json!({"path": "a"})).unwrap();
         assert_eq!(out, json!({"ok": true, "by": "qgis"}));
         assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    /// Garde les paramètres reçus par l'exécutant QGIS.
+    struct Recording(Arc<std::sync::Mutex<Vec<Value>>>);
+    impl Executor for Recording {
+        fn execute(&self, _id: &str, p: Value) -> Result<Value, RegistryError> {
+            self.0.lock().unwrap().push(p);
+            Ok(json!({"ok": true}))
+        }
+    }
+
+    #[test]
+    fn the_hidden_layer_name_and_style_reach_only_the_qgis_executor() {
+        let r = registry();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let router = Router::new(&r).with_qgis(Recording(seen.clone()));
+        // Donnés par l'appelant, ce sont des paramètres inconnus, refusés comme tout autre.
+        for field in [LAYER_NAME_FIELD, LAYER_STYLE_FIELD] {
+            for id in ["test.remote", "test.local"] {
+                let err = router
+                    .call(id, json!({"path": "a", field: "x"}))
+                    .unwrap_err();
+                assert_eq!(err.code(), "registry.invalid_params", "{id} {field}");
+            }
+        }
+        assert!(seen.lock().unwrap().is_empty());
+        // Donnés par le noyau : ajoutés après la validation, pour l'exécutant QGIS seul.
+        let style = json!({"style": {"kind": "single", "stroke": "#000000"}});
+        let placed = |name: Option<&str>, style: Option<&Value>| PlacedLayer {
+            name: name.map(str::to_string),
+            style: style.cloned(),
+        };
+        let call = |p: PlacedLayer| router.call_placing("test.remote", json!({"path": "a"}), p);
+        call(placed(Some("Pente (étape 2)"), None)).unwrap();
+        call(placed(Some("Zones (étape 3)"), Some(&style))).unwrap();
+        // Nom vide ou absent : pas de nom ; le style passe seul.
+        call(placed(Some(" "), Some(&style))).unwrap();
+        call(placed(None, None)).unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                json!({"path": "a", LAYER_NAME_FIELD: "Pente (étape 2)"}),
+                json!({"path": "a", LAYER_NAME_FIELD: "Zones (étape 3)", LAYER_STYLE_FIELD: style}),
+                json!({"path": "a", LAYER_STYLE_FIELD: style}),
+                json!({"path": "a"}),
+            ]
+        );
+        // Une commande du noyau ne les voit jamais (son schéma fermé les refuserait).
+        assert_eq!(
+            router
+                .call_placing(
+                    "test.local",
+                    json!({"path": "a"}),
+                    placed(Some("x"), Some(&style))
+                )
+                .unwrap(),
+            json!({"ok": true})
+        );
     }
 
     #[test]

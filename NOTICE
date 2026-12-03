@@ -8,7 +8,9 @@ exception of the QGIS extension under qgis-plugin/, which is licensed under the 
 ColorBrewer
 
 The named colour ramps of `map.graduated_style` (core/src/style/table.rs, `RAMPS`) use the
-end colours of ColorBrewer schemes.
+end colours of ColorBrewer schemes. The default styles of created layers
+(core/src/style/layer.rs) and the result raster styles (core/src/style/result.rs) also use
+interior classes of the YlOrRd, Blues, Purples, Greys and Set1 schemes.
 
 This product includes color specifications and designs developed by Cynthia Brewer
 (http://colorbrewer.org/).

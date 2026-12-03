@@ -523,7 +523,7 @@ fn bounded(text: &str) -> String {
 }
 
 /// Texte coupé au dernier mot entier à `max` caractères au plus, sans ponctuation finale.
-fn bounded_to(text: &str, max: usize) -> String {
+pub(crate) fn bounded_to(text: &str, max: usize) -> String {
     let mut label = String::new();
     for word in text.split_whitespace() {
         let longer = if label.is_empty() {

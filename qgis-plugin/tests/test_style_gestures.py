@@ -12,6 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "cassini_qgis"))
 STYLE_CASES = os.path.join(HERE, "..", "..", "fixtures", "style-cases.json")
+DEFAULT_STYLES = os.path.join(HERE, "..", "..", "fixtures", "default-styles.json")
 
 import style_gestures  # noqa: E402
 from gestures import GestureError  # noqa: E402
@@ -93,6 +94,9 @@ class FakeBackend:
 
     def apply_visibility(self, layer, max_scale):
         layer.visibility = max_scale
+
+    def set_layer_opacity(self, layer, opacity):
+        layer.layer_opacity = opacity
 
     # -- arbre
     def _parent_of_layer(self, layer_id, group=None):
@@ -611,6 +615,97 @@ class ArrangeTest(unittest.TestCase):
         self.assertIn("mnt", error.message)
         self.assertEqual(backend.tree(), before)
         self.assertEqual((backend.created, backend.moves), (0, 0))
+
+
+class DefaultStyleTest(unittest.TestCase):
+    """Style par défaut d'une couche posée (champ caché `layer_style`, bogue 13) : appliqué par
+    le code de `layer.set_style`, jamais une erreur."""
+
+    ZONE = {"style": {"kind": "single", "stroke": "#08519c", "fill": "#9ecae1",
+                      "width_mm": 0.6, "opacity": 0.5}}
+    MEASURE = {"style": {"kind": "graduated", "field": "surface", "method": "jenks",
+                         "class_count": 5, "ramp": {"from": "#ffffcc", "to": "#800026"},
+                         "stroke": "#737373", "width_mm": 0.1},
+               "opacity": 0.7}
+
+    def apply(self, backend, layer_id, raw):
+        return style_gestures.apply_default_style(backend.layers[layer_id], raw, backend)
+
+    def test_a_single_style_is_applied_like_set_style(self):
+        backend = project()
+        self.assertTrue(self.apply(backend, "plu", self.ZONE))
+        symbol = {"stroke": "#08519c", "fill": "#9ecae1", "width_mm": 0.6}
+        self.assertEqual(backend.layers["plu"].applied, ("single", "polygon", symbol, 0.5))
+        self.assertIsNone(backend.layers["plu"].visibility)
+        self.assertFalse(hasattr(backend.layers["plu"], "layer_opacity"))
+
+    def test_a_graduated_style_sets_the_layer_opacity_after_its_renderer(self):
+        backend = project()
+        self.assertTrue(self.apply(backend, "plu", self.MEASURE))
+        layer = backend.layers["plu"]
+        self.assertEqual(layer.applied[:5], ("graduated", "polygon", "surface", "jenks", 5))
+        self.assertEqual(layer.layer_opacity, 0.7)
+
+    def test_an_absent_or_refused_envelope_keeps_the_old_rendering(self):
+        bad = [
+            None,
+            "single",
+            {},
+            {"style": {"kind": "inconnue"}},
+            dict(self.ZONE, extra=1),
+            dict(self.ZONE, opacity=1.5),
+            dict(self.ZONE, opacity="0.5"),
+            {"style": {"kind": "single", "stroke": "rouge"}},
+        ]
+        for raw in bad:
+            backend = project()
+            with self.subTest(raw=raw):
+                self.assertFalse(self.apply(backend, "plu", raw))
+                self.assertIsNone(backend.layers["plu"].applied)
+                self.assertEqual(backend.layers["plu"].visibility, "jamais posée")
+
+    def test_an_unexpected_layer_or_field_keeps_the_old_rendering_without_error(self):
+        backend = project()
+        # Géométrie inattendue : un dégradé sur un raster, un style vecteur sur une table.
+        self.assertFalse(self.apply(backend, "mnt", self.MEASURE))
+        self.assertFalse(self.apply(backend, "table", self.ZONE))
+        # Champ absent, ou sans valeurs à classer.
+        self.assertFalse(self.apply(backend, "routes", self.MEASURE))
+        backend.no_classes = True
+        self.assertFalse(self.apply(backend, "plu", self.MEASURE))
+        for layer_id in ("mnt", "table", "routes", "plu"):
+            self.assertIsNone(backend.layers[layer_id].applied, layer_id)
+            self.assertFalse(hasattr(backend.layers[layer_id], "layer_opacity"), layer_id)
+
+    def test_the_shared_envelopes_composed_by_the_core_are_accepted_and_applied(self):
+        # `fixtures/default-styles.json` : les enveloppes exactes de `default_style` du noyau.
+        with open(DEFAULT_STYLES, encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        self.assertEqual(
+            {c["kind"] for c in cases}, {"selection", "zone", "measure", "line", "points"}
+        )
+        for case in cases:
+            with self.subTest(case["id"]):
+                style, _ = style_gestures.normalize_default_style(case["envelope"])
+                fields = {style["field"]: "numeric"} if style["kind"] == "graduated" else {}
+                layer = FakeLayer("posee", "vector", case["geometry"], fields)
+                backend = FakeBackend([layer])
+                self.assertTrue(style_gestures.apply_default_style(layer, case["envelope"], backend))
+                self.assertEqual(layer.applied[0], style["kind"])
+                self.assertEqual(
+                    getattr(layer, "layer_opacity", None), case["envelope"].get("opacity")
+                )
+
+    def test_no_layer_is_nothing(self):
+        self.assertFalse(style_gestures.apply_default_style(None, self.ZONE, project()))
+
+    def test_a_later_set_style_replaces_the_default(self):
+        backend = project()
+        self.apply(backend, "plu", self.ZONE)
+        _, error = set_style(backend, "plu", {"kind": "single", "stroke": "#000000"})
+        self.assertIsNone(error)
+        symbol = {"stroke": "#000000", "fill": None, "width_mm": None}
+        self.assertEqual(backend.layers["plu"].applied, ("single", "polygon", symbol, 1.0))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,22 @@
+{
+  "about": "Styles par défaut des couches posées (bogue 13) : pour chaque sorte, une commande, ses paramètres et l'enveloppe {style, opacity?} du champ caché layer_style. core/src/style/layer.rs vérifie que default_style(id, params) rend exactement cette enveloppe ; qgis-plugin/tests/test_style_gestures.py vérifie que l'extension l'accepte et l'applique sur une couche de la géométrie donnée ; qgis-plugin/tests/probe_layer_names.py s'en sert sous QGIS.",
+  "cases": [
+    {"kind": "selection", "id": "analysis.select_by_attribute", "geometry": "line",
+     "params": {"layer_id": "routes", "field": "largeur", "operator": "gte", "value": "5.5"},
+     "envelope": {"style": {"kind": "single", "stroke": "#bd0026", "width_mm": 0.8}}},
+    {"kind": "zone", "id": "analysis.buffer", "geometry": "polygon",
+     "params": {"layer_id": "gares", "distance": {"value": 5, "unit": "km"}},
+     "envelope": {"style": {"kind": "single", "stroke": "#08519c", "fill": "#9ecae1", "width_mm": 0.6, "opacity": 0.5}}},
+    {"kind": "measure", "id": "analysis.count_points_in_polygon", "geometry": "polygon",
+     "params": {"layer_id": "secteurs", "points_layer_id": "gares"},
+     "envelope": {"style": {"kind": "graduated", "field": "NUMPOINTS", "method": "jenks", "class_count": 5,
+                            "ramp": {"from": "#ffffcc", "to": "#800026"}, "stroke": "#737373", "width_mm": 0.1},
+                  "opacity": 0.7}},
+    {"kind": "line", "id": "network.shortest_path", "geometry": "line",
+     "params": {},
+     "envelope": {"style": {"kind": "single", "stroke": "#54278f", "width_mm": 0.8}}},
+    {"kind": "points", "id": "terrain.peaks", "geometry": "point",
+     "params": {},
+     "envelope": {"style": {"kind": "single", "stroke": "#000000", "fill": "#fd8d3c", "width_mm": 0.3}}}
+  ]
+}

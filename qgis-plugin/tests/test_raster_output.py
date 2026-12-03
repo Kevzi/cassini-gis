@@ -59,6 +59,19 @@ class LayerOpenRasterTest(unittest.TestCase):
         self.assertEqual(result, {"layer_id": "raster_1", "name": "1-terrain.slope"})
         self.assertEqual(backend.layers, [("raster_1", self.slope, "1-terrain.slope")])
 
+    def test_the_name_given_by_the_core_names_the_layer_and_the_result_keeps_the_stem(self):
+        # Bogue 12 : le nom lisible vient du noyau, dans le champ caché `layer_name`.
+        backend = FakeBackend()
+        params = {"path": self.slope, "layer_name": "Pente (°) (étape 1)"}
+        result, error = run(self.gesture(backend), params)
+        self.assertIsNone(error)
+        self.assertEqual(result, {"layer_id": "raster_1", "name": "1-terrain.slope"})
+        self.assertEqual(backend.layers, [("raster_1", self.slope, "Pente (°) (étape 1)")])
+        # Vide ou d'une autre forme : le radical, comme sans lui.
+        for odd in ("", "  ", 3, None):
+            run(self.gesture(backend), {"path": self.slope, "layer_name": odd})
+            self.assertEqual(backend.layers[-1][2], "1-terrain.slope", repr(odd))
+
     def test_an_open_file_gets_a_new_layer_named_by_its_stem(self):
         # Second rejeu dans la même session : `replay/` vidé puis réécrit au même chemin. La
         # couche du rejeu précédent (laissée hors de la carte) ne doit pas être rendue, ni son

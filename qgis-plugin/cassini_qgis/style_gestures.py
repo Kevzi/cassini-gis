@@ -20,6 +20,11 @@ thème ni de couleur (AD-5) :
   contenait remontent en tête de la racine. Un groupe vidé par le rangement est retiré ; un
   groupe déjà vide avant est laissé.
 
+Le même code (`apply_style`) pose aussi le style par défaut d'une couche vecteur qu'une demande
+crée (bogue 13) : `apply_default_style`, appelé par le geste qui pose la couche avec le champ
+caché `layer_style` que le noyau lui passe ; un tel style refusé laisse le rendu d'avant, sans
+erreur.
+
 Tout est vérifié avant de toucher au projet : un ordre refusé ne change rien. Les erreurs
 sont celles du catalogue : `qgis.layer_missing`, `style.invalid`, `style.field_missing`,
 `style.geometry_mismatch`, `arrange.invalid`. La vérification du style suit
@@ -396,6 +401,11 @@ class QgisBackend:
         et le rejeu rend la même carte quel que soit l'état du projet."""
         layer.setOpacity(1.0)
         layer.setBlendMode(_normal_blend())
+
+    def set_layer_opacity(self, layer, opacity):
+        """Opacité de toute la couche, posée après son rendu (style par défaut, bogue 13)."""
+        layer.setOpacity(float(opacity))
+        layer.triggerRepaint()
 
     # -- rendus ---------------------------------------------------------------
     def apply_visibility(self, layer, max_scale):
@@ -902,6 +912,113 @@ def _layer_or_fail(backend, layer_id):
     return layer
 
 
+def apply_style(backend, layer, style):
+    """Applique à `layer` le style déjà normalisé `style` (`normalize_style`) : contrôles de
+    géométrie et de champ, rendu, visibilité selon l'échelle. Partagé par `layer.set_style` et le
+    style par défaut des couches posées (bogue 13). `GestureError` (`style.geometry_mismatch`,
+    `style.field_missing`) avant tout changement ; un dégradé sans classes laisse le rendu d'avant."""
+    name = backend.name_of(layer)
+    kind = style["kind"]
+    target = TARGETS[kind]
+    layer_kind = backend.kind_of(layer)
+    geometry = backend.geometry_of(layer) if layer_kind == VECTOR else None
+    if layer_kind != target or (target == VECTOR and geometry not in GEOMETRIES):
+        wanted = "une couche vecteur avec géométrie" if target == VECTOR else "un raster"
+        raise GestureError(
+            GEOMETRY_MISMATCH,
+            "Le style « %s » va à %s : la couche « %s » n'en est pas un."
+            % (kind, wanted, name),
+        )
+    if kind in ("categories", "graduated"):
+        field_kind = backend.field_kind(layer, style["field"])
+        if field_kind is None or (kind == "graduated" and field_kind != "numeric"):
+            why = "n'existe pas" if field_kind is None else "n'est pas numérique"
+            raise GestureError(
+                FIELD_MISSING,
+                "Le champ « %s » de la couche « %s » %s." % (style["field"], name, why),
+            )
+    if kind == "single":
+        backend.apply_single(layer, geometry, style["symbol"], style["opacity"])
+    elif kind == "categories":
+        backend.apply_categories(
+            layer,
+            geometry,
+            style["field"],
+            style["classes"],
+            style["other"],
+            style["opacity"],
+        )
+    elif kind == "graduated":
+        backend.apply_graduated(
+            layer,
+            geometry,
+            style["field"],
+            style["method"],
+            style["class_count"],
+            style["ramp"],
+            style["symbol"],
+        )
+    elif kind == "elevation_ramp":
+        backend.apply_elevation_ramp(layer, style["stops"], style["opacity"])
+    elif kind == "result_ramp":
+        backend.apply_result_ramp(
+            layer,
+            style["stops"],
+            style["interpolation"],
+            style["transparent"],
+            style["unit"],
+            style["opacity"],
+        )
+    else:
+        backend.apply_hillshade(layer, style["opacity"])
+    if target == VECTOR:
+        backend.apply_visibility(layer, style["max_scale"])
+
+
+# Champs de l'enveloppe du style par défaut (`layer_style`, `core/src/style/layer.rs`).
+DEFAULT_STYLE_FIELDS = {"style", "opacity"}
+
+
+def normalize_default_style(raw):
+    """Vérifie l'enveloppe `{"style": StyleSpec, "opacity"?}` du champ caché `layer_style` et rend
+    `(style normalisé, opacité de la couche ou None)` ; `GestureError(style.invalid)` sinon."""
+    envelope = _object(raw, DEFAULT_STYLE_FIELDS, "le style par défaut")
+    style = normalize_style(envelope.get("style"))
+    opacity = envelope.get("opacity")
+    return style, (None if opacity is None else _opacity(opacity))
+
+
+def apply_default_style(layer, raw, backend=None):
+    """Applique à la couche que le geste vient de poser le style par défaut que le noyau lui a
+    composé (champ caché `layer_style`, bogue 13), puis l'opacité de l'enveloppe. Aucune décision
+    ici (AD-5). Enveloppe absente, illisible ou refusée, géométrie ou champ inattendus, dégradé
+    sans valeurs à classer : la couche garde son rendu d'avant, sans erreur, car un style par
+    défaut ne fait jamais échouer l'étape. Rend True si le style est posé."""
+    if raw is None or layer is None:
+        return False
+    backend = backend if backend is not None else QgisBackend()
+    try:
+        style, opacity = normalize_default_style(raw)
+        apply_style(backend, layer, style)
+        if opacity is not None:
+            # Après le style : son rendu remet l'opacité de la couche à 1 (`_plain_vector`).
+            backend.set_layer_opacity(layer, opacity)
+    except Exception as exc:  # noqa: BLE001 - jamais une erreur de l'étape (bogue 13)
+        _warn("Style par défaut non posé : %s" % (getattr(exc, "message", None) or exc))
+        return False
+    return True
+
+
+def _warn(message):
+    """Avertissement au journal des messages de QGIS (onglet « Cassini ») ; sans QGIS (tests),
+    rien."""
+    try:
+        from qgis.core import Qgis, QgsMessageLog
+    except ImportError:
+        return
+    QgsMessageLog.logMessage(message, "Cassini", Qgis.MessageLevel.Warning)
+
+
 class SetStyleGesture(OpenOutputGesture):
     """`layer.set_style` : applique un `StyleSpec` à une couche ; rend `{"layer_id"}`."""
 
@@ -914,64 +1031,8 @@ class SetStyleGesture(OpenOutputGesture):
         params = self._params or {}
         layer_id = params.get("layer_id")
         style = normalize_style(params.get("style"))
-        backend = self._backend
-        layer = _layer_or_fail(backend, layer_id)
-        name = backend.name_of(layer)
-        kind = style["kind"]
-        target = TARGETS[kind]
-        layer_kind = backend.kind_of(layer)
-        geometry = backend.geometry_of(layer) if layer_kind == VECTOR else None
-        if layer_kind != target or (target == VECTOR and geometry not in GEOMETRIES):
-            wanted = "une couche vecteur avec géométrie" if target == VECTOR else "un raster"
-            raise GestureError(
-                GEOMETRY_MISMATCH,
-                "Le style « %s » va à %s : la couche « %s » n'en est pas un."
-                % (kind, wanted, name),
-            )
-        if kind in ("categories", "graduated"):
-            field_kind = backend.field_kind(layer, style["field"])
-            if field_kind is None or (kind == "graduated" and field_kind != "numeric"):
-                why = "n'existe pas" if field_kind is None else "n'est pas numérique"
-                raise GestureError(
-                    FIELD_MISSING,
-                    "Le champ « %s » de la couche « %s » %s." % (style["field"], name, why),
-                )
-        if kind == "single":
-            backend.apply_single(layer, geometry, style["symbol"], style["opacity"])
-        elif kind == "categories":
-            backend.apply_categories(
-                layer,
-                geometry,
-                style["field"],
-                style["classes"],
-                style["other"],
-                style["opacity"],
-            )
-        elif kind == "graduated":
-            backend.apply_graduated(
-                layer,
-                geometry,
-                style["field"],
-                style["method"],
-                style["class_count"],
-                style["ramp"],
-                style["symbol"],
-            )
-        elif kind == "elevation_ramp":
-            backend.apply_elevation_ramp(layer, style["stops"], style["opacity"])
-        elif kind == "result_ramp":
-            backend.apply_result_ramp(
-                layer,
-                style["stops"],
-                style["interpolation"],
-                style["transparent"],
-                style["unit"],
-                style["opacity"],
-            )
-        else:
-            backend.apply_hillshade(layer, style["opacity"])
-        if target == VECTOR:
-            backend.apply_visibility(layer, style["max_scale"])
+        layer = _layer_or_fail(self._backend, layer_id)
+        apply_style(self._backend, layer, style)
         return {"layer_id": layer_id}
 
 

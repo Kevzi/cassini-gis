@@ -36,6 +36,29 @@ class LayerCommandsTest(unittest.TestCase):
             "Buffer of 500 m around Gares: new layer Tampon, 8 features.",
         )
 
+    def test_a_created_layer_is_cited_by_its_live_name(self):
+        # Bogue 12 : la couche posée porte le nom lisible du noyau ; le résultat garde le radical.
+        names = {"gares_1": "Gares", "out_5": "Zones à moins de 500 m de Gares (étape 5)"}
+        out = {"layer_id": "out_5", "name": "5-analysis.buffer", "feature_count": 8, "crs": "EPSG:2154"}
+        text = summary.sentence("analysis.buffer", BUFFER, out, "fr", names.get)
+        self.assertEqual(
+            text,
+            "Zone tampon de 500 m autour de Gares : nouvelle couche "
+            "Zones à moins de 500 m de Gares (étape 5), 8 entités.",
+        )
+        # Couche disparue du projet, ou sans nom vivant : repli sur le radical.
+        text = summary.sentence("analysis.buffer", BUFFER, out, "fr", {"gares_1": "Gares"}.get)
+        self.assertIn("nouvelle couche 5-analysis.buffer, 8 entités", text)
+        # Une étape suivante cite la sortie d'un plan par son nom vivant.
+        label = summary.label(
+            "analysis.buffer",
+            {"layer_id": "step:5", "distance": {"value": 1, "unit": "km"}},
+            "fr",
+            names.get,
+            {5: out},
+        )
+        self.assertIn("Zones à moins de 500 m de Gares (étape 5)", label)
+
     def test_a_buffer_computed_in_another_system_says_so(self):
         # Les gares sont en degrés : le noyau a fait calculer le tampon en Lambert-93 (9.16) et
         # l'a journalisé sous `work_epsg`.

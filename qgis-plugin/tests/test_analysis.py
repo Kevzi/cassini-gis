@@ -1,5 +1,6 @@
 """Tests sans QGIS de l'exécuteur générique des analyses : fond en doublure."""
 
+import json
 import os
 import sys
 import tempfile
@@ -176,10 +177,16 @@ class FakeBackend:
 
     def load_output(self, path, name):
         self.loaded = path
+        self.loaded_name = name
         if not self.loadable:
             return None
         extra = {} if self.out_fields is None else {"fields": self.out_fields}
         return FakeLayer("out_1", name, self.loaded_crs, count=self.loaded_count, **extra)
+
+    def apply_default_style(self, layer, raw):
+        # Le vrai fond ne lève jamais : un style refusé garde le rendu d'avant (bogue 13).
+        self.styled = (layer.lid, raw)
+        return True
 
 
 def start(entry, backend, params):
@@ -250,6 +257,42 @@ class BufferTest(unittest.TestCase):
         )
         self.assertTrue(os.path.exists(self.out))
         self.assertEqual(self.algorithms(b), ["native:buffer"])
+
+    def test_the_name_given_by_the_core_names_the_layer_and_the_result_keeps_the_stem(self):
+        # Bogue 12 : la couche est posée sous le nom lisible du noyau ; `name` reste le radical.
+        b = self.backend()
+        named = dict(self.params(), layer_name="Zones à moins de 500 m de Gares (étape 1)")
+        g, calls = start(self.entry, b, named)
+        b.finished(True, {})
+        result, error = calls[0]
+        self.assertIsNone(error)
+        self.assertEqual(result["name"], "1-analysis.buffer")
+        self.assertEqual(b.loaded_name, "Zones à moins de 500 m de Gares (étape 1)")
+        # Sans le champ : le radical, comme avant.
+        b = self.backend()
+        g, calls = start(self.entry, b, self.params())
+        b.finished(True, {})
+        self.assertEqual(b.loaded_name, "1-analysis.buffer")
+        self.assertEqual(calls[0][0]["name"], "1-analysis.buffer")
+
+    def test_the_default_style_given_by_the_core_is_applied_after_loading(self):
+        # Bogue 13 : le style par défaut voyage dans le champ caché `layer_style` ; le geste le
+        # passe tel quel au fond, sur la couche posée, et le résultat ne change pas.
+        b = self.backend()
+        style = {"style": {"kind": "single", "stroke": "#08519c", "fill": "#9ecae1"}}
+        g, calls = start(self.entry, b, dict(self.params(), layer_style=style))
+        b.finished(True, {})
+        result, error = calls[0]
+        self.assertIsNone(error)
+        self.assertEqual(b.styled, ("out_1", style))
+        self.assertEqual(
+            result, {"layer_id": "out_1", "name": "1-analysis.buffer", "feature_count": 8, "crs": "EPSG:2154"}
+        )
+        # Sans le champ : rien n'est posé, comme avant.
+        b = self.backend()
+        start(self.entry, b, self.params())
+        b.finished(True, {})
+        self.assertFalse(hasattr(b, "styled"))
 
     def test_kilometers_equal_meters(self):
         b = self.backend()
@@ -3509,6 +3552,24 @@ class FormHidesCoreFilledTest(unittest.TestCase):
             "required": ["layer_id"],
         }
         self.assertEqual([f.name for f in form.build_fields(schema)], ["layer_id"])
+
+
+class ResultFieldsTest(unittest.TestCase):
+    """`fixtures/result-fields.json`, lu aussi par le noyau (`core/src/style/layer.rs`) : les
+    champs de mesure que le noyau dégrade par défaut sont ceux qu'écrit l'extension (bogue 13)."""
+
+    def test_the_shared_measure_fields_are_the_fields_written_here(self):
+        path = os.path.join(HERE, "..", "..", "fixtures", "result-fields.json")
+        with open(path, encoding="utf-8") as f:
+            fields = json.load(f)["fields"]
+        self.assertEqual(fields["count_points_in_polygon"], analysis._COUNT_FIELD)
+        self.assertEqual(fields["count_points_in_polygon_weighted"], analysis._WEIGHT_RESULT_FIELD)
+        self.assertEqual(fields["sum_line_lengths"], analysis._LENGTH_FIELD)
+        self.assertEqual(fields["zonal_statistics_mean"], analysis._ZONAL_PREFIX + "mean")
+        self.assertIn("mean", [name for name, _ in analysis._ZONAL_STATISTICS])
+        self.assertEqual(
+            fields["area"], {unit: analysis._area_field({"unit": unit}) for unit in analysis._AREA_UNITS}
+        )
 
 
 if __name__ == "__main__":

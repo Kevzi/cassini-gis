@@ -307,6 +307,24 @@ impl<'a> Replay<'a> {
         gestures
     }
 
+    /// Radical du fichier de sortie de chaque couche posée avant la ligne `i`, par id de couche du
+    /// journal : le nom qu'elle portait avant le bogue 12.
+    fn produced_stems(&self, i: usize) -> HashMap<String, String> {
+        produced_steps(self.registry, &self.lines[..i])
+            .into_iter()
+            .filter_map(|(layer_id, k)| {
+                let line = self.lines.get(k - 1)?;
+                let id = line.get("id")?.as_str()?;
+                let spec = self.registry.spec(id)?;
+                let first = spec.output_params.first()?;
+                let ext = spec.output_ext_for(line.get("params").unwrap_or(&Value::Null));
+                let file = output_file(k, id, &spec.output_params, first, ext);
+                let stem = Path::new(&file).file_stem()?.to_string_lossy().into_owned();
+                Some((layer_id, stem))
+            })
+            .collect()
+    }
+
     /// Avertissements relevés avant la première étape (entrées non portables).
     pub fn warnings(&self) -> &[String] {
         &self.warnings
@@ -531,8 +549,31 @@ impl<'a> Replay<'a> {
                     map.insert(name.clone(), inventory);
                 }
             }
+            // Le nom et le style par défaut de la couche posée, recomposés comme à l'origine,
+            // d'après les paramètres et les lignes du journal ; jamais comparés (bogues 12 et 13).
+            // Ids d'origine liés aux neufs, dans la ligne comme dans les lignes d'avant : une couche
+            // posée par une étape se reconnaît, une couche de l'utilisateur se lit à l'inventaire.
+            let mut placed = PlacedLayer::default();
+            if spec.runs_in == Some(crate::registry::RunsIn::Qgis) {
+                let mut logged = line.get("params").cloned().unwrap_or_else(|| json!({}));
+                substitute(&mut logged, &bound);
+                let earlier = || {
+                    self.lines[..i]
+                        .iter()
+                        .map(|l| {
+                            let mut l = l.clone();
+                            substitute(&mut l, &bound);
+                            l
+                        })
+                        .collect()
+                };
+                placed = placed_layer_of(self.registry, id, &logged, step, earlier, || {
+                    naming_inventory(router, id)
+                })
+                .map_err(|e| ErrorReport::from(e).at_step(step))?;
+            }
             let outcome = router
-                .call(id, exec)
+                .call_placing(id, exec, placed)
                 .and_then(|value| take_orders(spec, value).map(|(value, _)| value));
             // La couche est dans le projet même si l'étape diverge : on s'en souvient.
             if let Some(new) = outcome
@@ -557,7 +598,15 @@ impl<'a> Replay<'a> {
                         .collect();
                     let mut again = relativize(value, &out_dir);
                     substitute(&mut again, &back);
-                    same_result(&again, kept)
+                    // Un journal d'avant le bogue 12 cite une couche posée par son radical : le
+                    // rejeu, qui la nomme lisiblement, retente la comparaison avec ce radical.
+                    same_result(&again, kept) || {
+                        let stems = self.produced_stems(i);
+                        !stems.is_empty() && {
+                            with_stem_names(&mut again, &stems);
+                            same_result(&again, kept)
+                        }
+                    }
                 }
                 (Err(e), None, Some(Value::String(code))) => e.code() == code,
                 _ => false,
@@ -621,6 +670,25 @@ impl<'a> Replay<'a> {
             identical: true,
             warnings,
         })
+    }
+}
+
+/// Pose, dans tout objet de `value` dont le `layer_id` est dans `stems`, son `name` au radical
+/// du fichier de sa sortie (comparaison d'un journal d'avant le bogue 12).
+pub(super) fn with_stem_names(value: &mut Value, stems: &HashMap<String, String>) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|v| with_stem_names(v, stems)),
+        Value::Object(map) => {
+            let stem = map
+                .get("layer_id")
+                .and_then(Value::as_str)
+                .and_then(|id| stems.get(id));
+            if let (Some(stem), true) = (stem.cloned(), map.contains_key("name")) {
+                map.insert("name".into(), Value::String(stem));
+            }
+            map.values_mut().for_each(|v| with_stem_names(v, stems));
+        }
+        _ => {}
     }
 }
 

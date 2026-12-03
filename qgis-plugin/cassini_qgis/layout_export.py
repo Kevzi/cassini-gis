@@ -78,8 +78,10 @@ sans rien décider : les couches de `hidden` sont ôtées de la carte, de la lé
 les résultats passent en tête de la carte et de la légende, nommés par `label` sur leur nœud de
 légende seul ; un résultat qui porte un `style` est dessiné par un clone en mémoire de sa couche,
 stylé, jamais ajouté au projet ; sans `scale`, la carte est cadrée sur l'union de `frame` (avec
-`scale`, le centre ne change pas) ; avec `hide_band_labels`, l'intitulé de bande d'un raster
-(« Band 1 (Gray) ») est ôté de la légende. Un id absent des couches visibles est ignoré ; sans
+`scale`, le centre ne change pas) ; `hide_band_labels` reste accepté, sans effet propre : avec ou
+sans `focus`, l'intitulé de bande d'un raster (« Band 1 (Gray) ») est ôté de la légende et les
+canaux d'une image en couleurs y sont nommés « Rouge », « Vert », « Bleu » (bogue 15 du backlog).
+Un id absent des couches visibles est ignoré ; sans
 couche de `frame` visible, le cadrage d'avant. La couche du projet garde nom, style, visibilité et
 place dans l'arbre. Sans `focus`, le fond est appelé exactement comme avant.
 
@@ -446,6 +448,10 @@ def collapse_legend(legend):
         labelled = index is not None and isinstance(
             original[index], (QgsSymbolLegendNode, QgsRasterSymbolLegendNode)
         )
+        if index is not None:
+            # Les nœuds « d'origine » sont déjà ceux de l'ordre en place (l'intitulé de bande ôté,
+            # bogue 15) ; un ordre et un libellé se donnent, eux, par l'indice d'avant tout ordre.
+            index = legend_node_index(node, index)
         chosen.append((node, index, labelled))
     legend.setLegendFilterByMapEnabled(False)
     for node, index, labelled in chosen:
@@ -706,10 +712,23 @@ def round_ramps_for_atlas(layers):
     return restore
 
 
+def legend_node_index(node, position):
+    """Indice d'avant tout ordre (celui que prennent `setLegendNodeOrder` et
+    `setLegendNodeUserLabel`) du nœud de légende à la place `position` de l'ordre en place de
+    `node` : QGIS rend ses nœuds « d'origine » déjà réordonnés (relevé sous 3.44.15)."""
+    from qgis.core import QgsMapLayerLegendUtils
+
+    if not QgsMapLayerLegendUtils.hasLegendNodeOrder(node):
+        return position
+    order = list(QgsMapLayerLegendUtils.legendNodeOrder(node))
+    return order[position] if 0 <= position < len(order) else position
+
+
 def hide_band_label(model, node, layer):
     """Ôte du nœud de légende `node` l'intitulé de bande d'un raster (« Band 1 (Gray) ») : son
     premier nœud quand c'est un simple libellé suivi d'autres nœuds (la rampe). Un libellé posé
-    par Cassini (`LEGEND_FIRST_LABEL`) est gardé ; la couche du projet ne change pas."""
+    par Cassini (`LEGEND_FIRST_LABEL`) est gardé ; la couche du projet ne change pas. Appliqué à
+    tout export, avec ou sans `focus` (bogue 15 du backlog)."""
     from qgis.core import QgsMapLayerLegendUtils, QgsRasterLayer, QgsSimpleLegendNode
 
     if not isinstance(layer, QgsRasterLayer) or layer.customProperty(LEGEND_FIRST_LABEL):
@@ -724,6 +743,34 @@ def hide_band_label(model, node, layer):
             order = list(range(len(model.layerOriginalLegendNodes(node))))
         QgsMapLayerLegendUtils.setLegendNodeOrder(node, order[1:])
         model.refreshLayerLegend(node)
+
+
+# Nom, dans la légende seule, des canaux d'une image en couleurs, à la place de « Band 1 (Red) ».
+COLOR_CHANNELS = ("Rouge", "Vert", "Bleu")
+
+
+def color_band_labels(red, green, blue):
+    """Libellés des nœuds de légende d'une image en couleurs dont les canaux rouge, vert et bleu
+    lisent les bandes `red`, `green`, `blue` (-1 : canal sans bande, sans nœud) : QGIS pose un
+    nœud par canal tenu, dans cet ordre (bogue 15 du backlog)."""
+    return [name for name, band in zip(COLOR_CHANNELS, (red, green, blue)) if band != -1]
+
+
+def name_color_bands(model, node, layer):
+    """Nomme les nœuds de légende d'une image en couleurs par leur canal (« Rouge », « Vert »,
+    « Bleu ») au lieu de l'intitulé de bande de QGIS (« Band 1 (Red) »), sur le nœud de légende
+    seul ; un ordre déjà posé ou un nombre de nœuds inattendu laisse la légende telle quelle."""
+    from qgis.core import QgsMapLayerLegendUtils
+
+    if not is_color_image(layer) or QgsMapLayerLegendUtils.hasLegendNodeOrder(node):
+        return
+    renderer = layer.renderer()
+    labels = color_band_labels(renderer.redBand(), renderer.greenBand(), renderer.blueBand())
+    if len(model.layerOriginalLegendNodes(node)) != len(labels):
+        return
+    for index, text in enumerate(labels):
+        QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, index, text)
+    model.refreshLayerLegend(node)
 
 
 # Avertissement rendu au noyau quand un résultat n'a pas pu être dessiné par son clone stylé.
@@ -911,7 +958,8 @@ class LayoutBackend(QgisBackend):
         centrée en haut et en bas de la page. Une grille `mgrs` porte `squares`, imprimés dans
         un cadre au coin bas droit de la carte. `focus` (entrée 7.9) : `{"results": [(couche,
         libellé, style normalisé ou None)], "hide_band_labels": bool}` ; chaque résultat stylé
-        est dessiné par un clone en mémoire, jamais ajouté au projet. Avec `scale`, `box` est un
+        est dessiné par un clone en mémoire, jamais ajouté au projet. Les intitulés de bande sont
+        ôtés de la légende avec ou sans `focus` (bogue 15). Avec `scale`, `box` est un
         petit rectangle centré : la carte y est cadrée puis tenue à 1:`scale` (`setScale` garde
         le centre). `page` : (`size`, `orientation`), A4 paysage si absent. `grid` : `{"authid":
         système de la grille, "interval": écart en unités de ce système}`. Lève `GridError`
@@ -1132,7 +1180,6 @@ class LayoutBackend(QgisBackend):
         root = legend.model().rootGroup()
         root.clear()
         map_scale = carte.scale()
-        hide_bands = focus is not None and focus.get("hide_band_labels")
         for original, layer in zip(layers, drawn):
             # Une couche que l'échelle de la carte masque n'est pas dessinée : pas de légende.
             if layer.hasScaleBasedVisibility() and not layer.isInScaleRange(map_scale):
@@ -1159,8 +1206,9 @@ class LayoutBackend(QgisBackend):
                         or layer.customProperty(LEGEND_NODES) == "none"):
                     QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, text)
             legend.model().refreshLayerLegend(node)
-            if hide_bands:
-                hide_band_label(legend.model(), node, layer)
+            # Avec ou sans `focus` : jamais d'intitulé de bande de QGIS à la légende (bogue 15).
+            hide_band_label(legend.model(), node, layer)
+            name_color_bands(legend.model(), node, layer)
         # Seules les classes présentes dans le cadre de la carte restent à la légende.
         legend.setLegendFilterByMapEnabled(True)
         legend.updateFilterByMap()

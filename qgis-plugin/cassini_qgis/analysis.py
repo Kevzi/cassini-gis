@@ -18,13 +18,15 @@ import contextlib
 import os
 
 try:  # importés à plat par les tests, en paquet par QGIS
-    from .gestures import GestureError
+    from .gestures import LAYER_STYLE, GestureError, layer_label
     from .inventory import QgisBackend as _ReadBackend
     from .layer_add import QgisBackend as _PlacingBackend, place_vector
+    from .style_gestures import apply_default_style as _apply_default_style
 except ImportError:  # pragma: no cover
-    from gestures import GestureError
+    from gestures import LAYER_STYLE, GestureError, layer_label
     from inventory import QgisBackend as _ReadBackend
     from layer_add import QgisBackend as _PlacingBackend, place_vector
+    from style_gestures import apply_default_style as _apply_default_style
 
 NOT_FOUND = "layer.not_found"
 NOT_VECTOR = "layer.not_vector"
@@ -2087,6 +2089,11 @@ class QgisBackend(_ReadBackend):
             QgsProject.instance().addMapLayer(layer)
         return layer
 
+    def apply_default_style(self, layer, raw):
+        """Pose le style par défaut que le noyau a composé (`layer_style`, bogue 13) ; refusé ou
+        inapplicable, la couche garde son rendu d'avant, sans erreur."""
+        return _apply_default_style(layer, raw)
+
 
 class _TaskHandle:
     def __init__(self, task, context, feedback, previous=None):
@@ -2592,13 +2599,19 @@ class ProcessingGesture:
                 return {"file": self._out}
             return {"file": self._out, "epsg": epsg}
         name = os.path.splitext(os.path.basename(self._out))[0]  # radical donné par le noyau (AD-10)
-        layer = backend.load_output(self._out, name)
+        # Affichée sous le nom lisible que le noyau compose (bogue 12) ; le résultat garde le
+        # radical, journalisé et comparé au rejeu.
+        layer = backend.load_output(self._out, layer_label(self._params, name))
         if layer is None:
             raise GestureError(FAILED, "La couche produite est illisible.")
         self._loaded = True
+        # Style par défaut composé par le noyau (bogue 13) : appliqué tel quel, jamais une erreur.
+        params = self._params or {}
+        if params.get(LAYER_STYLE) is not None:
+            backend.apply_default_style(layer, params[LAYER_STYLE])
         result = {
             "layer_id": backend.id_of(layer),
-            "name": backend.name_of(layer),
+            "name": name,
             "feature_count": backend.feature_count(layer),
             "crs": backend.crs_of(layer),
         }

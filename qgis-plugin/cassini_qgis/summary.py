@@ -143,6 +143,23 @@ class _Names:
         # Une étape finie sans résultat lisible garde la forme au passé (`sentence`).
         self.ahead = False
 
+    def result_name(self, result):
+        """Nom affiché de la couche qu'un résultat a posée : son nom vivant dans QGIS (le nom
+        lisible donné par le noyau, ou celui que l'utilisateur a choisi depuis), sinon `name` du
+        résultat (radical du fichier) ; None s'il n'y a ni l'un ni l'autre. Affichage seul."""
+        if not isinstance(result, dict):
+            return None
+        layer_id = result.get("layer_id")
+        if isinstance(layer_id, str) and layer_id and self.layer_name is not None:
+            try:
+                live = self.layer_name(layer_id)
+            except Exception:
+                live = None
+            if isinstance(live, str) and live:
+                return live
+        name = result.get("name")
+        return name if isinstance(name, str) and name else None
+
     def _step_result(self, k):
         result = self.step_names.get(k)
         if result is None:
@@ -155,9 +172,8 @@ class _Names:
         ref = _STEP_REF.match(value)
         if ref:
             k = int(ref.group(1))
-            result = self._step_result(k)
-            name = result.get("name") if isinstance(result, dict) else None
-            if isinstance(name, str) and name:
+            name = self.result_name(self._step_result(k))
+            if name:
                 return name
             return _REF_OPEN + texts.tr(self.lang, "sum_step_result", n=k) + _REF_CLOSE
         name = None
@@ -170,8 +186,8 @@ class _Names:
             return name
         for result in self.step_names.values():  # couche rendue par une étape du plan
             if isinstance(result, dict) and result.get("layer_id") == value:
-                rendered = result.get("name")
-                if isinstance(rendered, str) and rendered:
+                rendered = self.result_name(result)
+                if rendered:
                     return rendered
         return value
 
@@ -1349,6 +1365,11 @@ def sentence(command, params, result, lang, layer_name=None, step_names=None, ca
         return fallback(command, lang, catalogue)
     names = _Names(lang, layer_name, step_names)
     readable = result if isinstance(result, dict) else None
+    if readable is not None:
+        # La couche rendue se cite par son nom vivant (bogue 12), repli sur `name` du résultat.
+        live = names.result_name(readable)
+        if live and live != readable.get("name"):
+            readable = dict(readable, name=live)
     try:
         text = make(lang, params, readable, names)
     except _Unreadable:

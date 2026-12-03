@@ -1240,5 +1240,142 @@ class RampDecimalsTest(unittest.TestCase):
         self.assertEqual(d(5, 5), 0)  # rampe plate
 
 
+
+class BandLabelTest(unittest.TestCase):
+    """Bogue 15 : aucun intitulé de bande de QGIS (« Band 1 (Gray) ») dans la légende."""
+
+    def fake_core(self, calls):
+        import types
+
+        core = types.ModuleType("qgis.core")
+
+        class QgsRasterLayer:
+            def __init__(self, first_label=None, renderer=None):
+                self.first_label, self._renderer = first_label, renderer
+
+            def customProperty(self, key):
+                return self.first_label if key == layout_export.LEGEND_FIRST_LABEL else None
+
+            def renderer(self):
+                return self._renderer
+
+        class QgsSimpleLegendNode:
+            pass
+
+        class QgsMapLayerLegendUtils:
+            @staticmethod
+            def hasLegendNodeOrder(node):
+                return node.order is not None
+
+            @staticmethod
+            def legendNodeOrder(node):
+                return node.order
+
+            @staticmethod
+            def setLegendNodeOrder(node, order):
+                calls.append(("order", list(order)))
+
+            @staticmethod
+            def setLegendNodeUserLabel(node, index, text):
+                calls.append(("label", index, text))
+
+        core.QgsRasterLayer = QgsRasterLayer
+        core.QgsSimpleLegendNode = QgsSimpleLegendNode
+        core.QgsMapLayerLegendUtils = QgsMapLayerLegendUtils
+        return core
+
+    def run_hide(self, nodes, layer=None, order=None, first_label=None):
+        import types
+        from unittest import mock
+
+        calls = []
+        core = self.fake_core(calls)
+        node = type("Node", (), {"order": order})()
+
+        class Model:
+            def layerLegendNodes(self, _node):
+                return [core.QgsSimpleLegendNode() if n == "simple" else object() for n in nodes]
+
+            def layerOriginalLegendNodes(self, _node):
+                return self.layerLegendNodes(_node)
+
+            def refreshLayerLegend(self, _node):
+                calls.append(("refresh",))
+
+        if layer is None:
+            layer = core.QgsRasterLayer(first_label)
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}):
+            layout_export.hide_band_label(Model(), node, layer)
+        return calls
+
+    def test_the_band_label_of_a_single_band_raster_is_removed_and_its_ramp_kept(self):
+        self.assertEqual(self.run_hide(["simple", "ramp"]), [("order", [1]), ("refresh",)])
+
+    def test_an_order_already_set_keeps_its_indices(self):
+        self.assertEqual(self.run_hide(["simple", "ramp", "ramp"], order=[2, 0, 1]), [("order", [0, 1]), ("refresh",)])
+
+    def test_a_place_in_the_current_order_is_turned_into_its_original_index(self):
+        import types
+        from unittest import mock
+
+        core = self.fake_core([])
+        index = layout_export.legend_node_index
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}):
+            unordered = type("Node", (), {"order": None})()
+            self.assertEqual(index(unordered, 0), 0)
+            self.assertEqual(index(unordered, 2), 2)
+            ordered = type("Node", (), {"order": [1]})()  # intitulé de bande ôté
+            self.assertEqual(index(ordered, 0), 1)
+            self.assertEqual(index(ordered, 5), 5)  # hors de l'ordre : laissé tel quel
+
+    def test_the_channels_of_a_color_image_are_named_on_its_legend_node(self):
+        import types
+        from unittest import mock
+
+        calls = []
+        core = self.fake_core(calls)
+        renderer = types.SimpleNamespace(redBand=lambda: 1, greenBand=lambda: 2, blueBand=lambda: 3)
+
+        class Model:
+            def __init__(self, count):
+                self.count = count
+
+            def layerOriginalLegendNodes(self, _node):
+                return [object()] * self.count
+
+            def refreshLayerLegend(self, _node):
+                calls.append(("refresh",))
+
+        layer = core.QgsRasterLayer(renderer=renderer)
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}), \
+                mock.patch.object(layout_export, "is_color_image", lambda _layer: True):
+            layout_export.name_color_bands(Model(3), type("Node", (), {"order": None})(), layer)
+            self.assertEqual(calls, [("label", 0, "Rouge"), ("label", 1, "Vert"), ("label", 2, "Bleu"), ("refresh",)])
+            del calls[:]
+            layout_export.name_color_bands(Model(2), type("Node", (), {"order": None})(), layer)
+            layout_export.name_color_bands(Model(3), type("Node", (), {"order": [0]})(), layer)
+            self.assertEqual(calls, [])
+
+    def test_a_label_set_by_cassini_a_lone_node_or_a_vector_is_kept(self):
+        self.assertEqual(self.run_hide(["simple", "ramp"], first_label="Altitude (m)"), [])
+        self.assertEqual(self.run_hide(["simple"]), [])
+        self.assertEqual(self.run_hide(["symbol", "symbol"]), [])
+        self.assertEqual(self.run_hide(["simple", "ramp"], layer=object()), [])
+
+    def test_the_channels_of_a_color_image_are_named(self):
+        self.assertEqual(layout_export.color_band_labels(1, 2, 3), ["Rouge", "Vert", "Bleu"])
+        self.assertEqual(layout_export.color_band_labels(4, 3, 2), ["Rouge", "Vert", "Bleu"])
+        self.assertEqual(layout_export.color_band_labels(1, -1, 3), ["Rouge", "Bleu"])
+        self.assertEqual(layout_export.color_band_labels(-1, -1, -1), [])
+
+    def test_the_legend_hides_band_labels_with_or_without_focus(self):
+        import inspect
+
+        source = inspect.getsource(layout_export.LayoutBackend.compose)
+        self.assertNotIn("hide_bands", source)
+        self.assertIn("hide_band_label(legend.model(), node, layer)", source)
+        self.assertIn("name_color_bands(legend.model(), node, layer)", source)
+
+
 if __name__ == "__main__":
     unittest.main()
