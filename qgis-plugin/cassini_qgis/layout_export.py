@@ -48,7 +48,9 @@ filtre de QGIS sur le contenu de la carte ôte les classes absentes du cadre (20
 sans géométrie (un CSV ouvert par `table`) n'y figure pas, même s'il reste dans les sources ; une
 couche encore nommée par le nom de fichier d'une sortie de Cassini (« 100-analysis.dissolve ») y est
 nommée « Résultat de l'étape 100 », sur son nœud de légende seul (2026-12-03). Textes en `MAP_FONT`
-(Helvetica) quand elle est installée, sinon dans la police par défaut de QGIS.
+(Helvetica) quand elle est installée, sinon dans la police par défaut de QGIS. Dans un atlas
+(`mount_atlas`, 2026-12-03), chaque page situe l'entité dans son terrain : 20 % de son étendue de
+marge de chaque côté, échelle plancher 1:5 000, barre d'échelle recalculée à chaque page, en mètres.
 
 Carroyage MGRS, en-tête, pied de page, sources détaillées (epic 10, entrée 31, changement de cap
 du 2026-11-10). `grid` `{"kind": "mgrs", "interval": Distance, "epsg": n, "squares": [...]}` :
@@ -1276,6 +1278,17 @@ class MountedAtlas:
         QgsProject.instance().layoutManager().removeLayout(layout)
 
 
+# Cadrage de chaque page d'atlas (bogue 4 du backlog, 2026-12-03). La marge de QGIS est totale,
+# partagée entre les deux côtés (relevé sous 3.44.15 : 0,1 donne 5 % de l'étendue de chaque côté) :
+# 0,4 laisse 20 % de chaque côté, l'entité occupe au plus 71 % du cadre.
+ATLAS_MARGIN = 0.4
+# Échelle plancher (dénominateur) : une entité minuscule reste dans son terrain ; à 1:5 000, une
+# A4 montre environ 1 000 × 800 m, l'échelle courante d'un plan de situation.
+ATLAS_MIN_SCALE = 5000
+# Bornes, en mm, de la barre d'échelle entière d'un atlas (deux segments) : elle tient dans les
+# 80 mm de sa place (`compose`) sur chaque page.
+ATLAS_BAR_MM = (30.0, 60.0)
+
 ZERO_WIDTH = chr(0x200B)  # espace à largeur nulle
 
 
@@ -1292,15 +1305,32 @@ def atlas_title(title, field_name):
     return text
 
 
+def fit_atlas_scalebar(scalebar):
+    """La barre d'échelle d'un atlas : longueur de segment recalculée à chaque page (QGIS choisit un
+    nombre rond d'unités qui tient entre `ATLAS_BAR_MM`), en mètres."""
+    from qgis.core import Qgis
+
+    scalebar.setSegmentSizeMode(Qgis.ScaleBarSegmentSizeMode.FitWidth)
+    scalebar.setMinimumBarWidth(ATLAS_BAR_MM[0])
+    scalebar.setMaximumBarWidth(ATLAS_BAR_MM[1])
+    scalebar.setUnits(Qgis.DistanceUnit.Meters)
+    scalebar.setUnitLabel("m")
+
+
 def mount_atlas(coverage, title, label_field=None, backend=None):
     """Monte la mise en page d'atlas des couches locales visibles (même mise en page que l'export
     simple, `LayoutBackend.compose`) et l'ajoute au gestionnaire du projet sous un nom unique ;
     rend un `MountedAtlas` que l'appelant retire (`remove`). La couverture est `coverage` (une page
     par entité, aucun filtre ni tri : AD-23). Lève `GestureError` : `layout.empty` sans couche locale
-    visible, `layer.empty` pour une couverture sans entité."""
+    visible, `layer.empty` pour une couverture sans entité.
+
+    Chaque page est cadrée sur son entité avec une marge de 20 % de son étendue de chaque côté
+    (`ATLAS_MARGIN`), sans descendre sous l'échelle plancher 1:`ATLAS_MIN_SCALE` (une grande entité
+    garde l'échelle automatique) ; la barre d'échelle recalcule son segment à chaque page
+    (`fit_atlas_scalebar`), en mètres. L'export simple garde son cadrage et sa barre."""
     import uuid
 
-    from qgis.core import QgsLayoutItemMap, QgsProject
+    from qgis.core import QgsLayoutItemMap, QgsLayoutItemScaleBar, QgsLayoutObject, QgsProject, QgsProperty
 
     backend = backend if backend is not None else LayoutBackend()
     layers = backend.visible_layers()
@@ -1328,7 +1358,16 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     atlas.setHideCoverage(False)
     carte.setAtlasDriven(True)
     carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
-    carte.setAtlasMargin(0.1)
+    carte.setAtlasMargin(ATLAS_MARGIN)
+    # Échelle plancher : QGIS cadre d'abord la page sur l'entité, puis l'échelle définie par les
+    # données est relue sur ce cadrage (`@map_scale`) et le centre est gardé.
+    carte.dataDefinedProperties().setProperty(
+        QgsLayoutObject.DataDefinedProperty.MapScale,
+        QgsProperty.fromExpression("max(%d, @map_scale)" % ATLAS_MIN_SCALE),
+    )
+    for item in layout.items():
+        if isinstance(item, QgsLayoutItemScaleBar):
+            fit_atlas_scalebar(item)
     manager = QgsProject.instance().layoutManager()
     if not manager.addLayout(layout):
         raise GestureError(EXPORT_FAILED, "La mise en page de l'atlas n'a pas pu être ajoutée au projet.")

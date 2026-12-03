@@ -720,6 +720,50 @@ class OutputStepTest(unittest.TestCase):
             self.assertIsNone(layout_export.output_step(name), name)
 
 
+class AtlasFramingTest(unittest.TestCase):
+    """Cadrage et barre d'échelle des pages d'un atlas (bogue 4 du backlog)."""
+
+    def test_each_side_keeps_ten_to_twenty_percent_of_the_feature(self):
+        # La marge de QGIS est totale, partagée entre les deux côtés.
+        side = layout_export.ATLAS_MARGIN / 2
+        self.assertGreaterEqual(side, 0.10)
+        self.assertLessEqual(side, 0.20)
+
+    def test_a_tiny_feature_is_shown_at_least_at_one_to_five_thousand(self):
+        self.assertEqual(layout_export.ATLAS_MIN_SCALE, 5000)
+
+    def test_the_bar_fits_in_its_place(self):
+        low, high = layout_export.ATLAS_BAR_MM
+        self.assertLess(0, low)
+        self.assertLess(low, high)
+        self.assertLessEqual(high, 80)  # `compose` lui donne 80 mm de large
+
+    def test_the_bar_is_refitted_on_each_page_in_metres(self):
+        import types
+        from unittest import mock
+
+        core = types.ModuleType("qgis.core")
+        core.Qgis = types.SimpleNamespace(
+            ScaleBarSegmentSizeMode=types.SimpleNamespace(FitWidth="fit", Fixed="fixed"),
+            DistanceUnit=types.SimpleNamespace(Meters="m", Kilometers="km"),
+        )
+        calls = {}
+
+        class Bar:
+            """Barre de doublure : chaque réglage est relevé avec ses arguments."""
+
+            def __getattr__(self, name):
+                return lambda *args: calls.__setitem__(name, args)
+
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}):
+            layout_export.fit_atlas_scalebar(Bar())
+        self.assertEqual(calls["setSegmentSizeMode"], ("fit",))
+        self.assertEqual(calls["setMinimumBarWidth"], (layout_export.ATLAS_BAR_MM[0],))
+        self.assertEqual(calls["setMaximumBarWidth"], (layout_export.ATLAS_BAR_MM[1],))
+        self.assertEqual(calls["setUnits"], ("m",))
+        self.assertEqual(calls["setUnitLabel"], ("m",))
+
+
 class LegendFitTest(unittest.TestCase):
     """Choix de l'essai qui fait tenir la légende dans sa colonne (`choose_legend_step`)."""
 

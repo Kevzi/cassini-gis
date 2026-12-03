@@ -461,14 +461,18 @@ Recette manuelle de `layout.export_atlas` [ticket 15] (trois zones, ou toute cou
    le noyau, le panneau ne l'affiche pas.
 2. Avec une couche de trois entités : un seul PDF de trois pages apparaît dans le dossier de travail, une page par
    entité, centrée sur elle, avec le titre (suivi de la valeur de `label_field` : « Atlas des zones — Bravo »),
-   la légende, la barre d'échelle, la flèche du nord et la ligne « Sources ».
+   la légende, la barre d'échelle, la flèche du nord et la ligne « Sources ». L'entité est entourée de son terrain
+   (20 % de son étendue de chaque côté) ; une petite entité (parcelle, bâti) est montrée au moins à 1:5 000 ; la
+   barre d'échelle est recalculée à chaque page, en mètres, entière sous la carte (« 0 100 200 m » à 1:5 000).
 3. Ajoutez une couche XYZ (fond OpenStreetMap) et laissez-la cochée : l'atlas et `layout.export_pdf` ne la
    dessinent pas, la nomment dans leur résumé (« couches distantes écartées : … ») et n'ouvrent aucune connexion
    réseau. Si toutes les couches cochées sont distantes : `layout.empty`, aucun fichier.
 4. Une couche de couverture sans entité : `layer.empty`. Un champ absent de la couche : `analysis.unknown_field`.
    Dans tous les cas, le projet ne garde aucune mise en page (celle de l'atlas n'y est que le temps du calcul).
 5. Sonde sous QGIS 3.44 : `"C:\Program Files\QGIS 3.44.15\bin\python-qgis-ltr.bat"
-   qgis-plugin/tests/probe_atlas.py` doit finir par `RÉSULTAT : OK`.
+   qgis-plugin/tests/probe_atlas.py` doit finir par `RÉSULTAT : OK` ; de même `probe_atlas_framing.py` (cadrage
+   et barre d'échelle page par page sur un fond d'image, puis un PDF de quatre pages dont le chemin est imprimé,
+   à regarder).
 
 Recette manuelle de `layout.export_pdf` [ticket 12] (jeu `../donnees-test-cassini/`) :
 
