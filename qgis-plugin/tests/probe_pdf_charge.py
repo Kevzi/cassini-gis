@@ -21,8 +21,9 @@ de polygones écrit comme par le noyau, ouvert par le vrai geste `layer.open_vec
 Exports par les vrais gestes, chacun relevé juste avant (légende, grilles) et juste après
 (places des éléments) l'écriture du PDF :
 
-    a3-paysage, a4-portrait, utm-1-km, utm-10-km, graticule-0-01, atlas (pages relevées par
-    `mount_atlas`, PDF écrit par `layout.export_atlas`).
+    a3-paysage, a4-portrait, utm-1-km, utm-10-km, graticule-0-01, mgrs-10-km-a3 (A3 paysage,
+    carroyage MGRS de 10 km), atlas (pages relevées par `mount_atlas`, PDF écrit par
+    `layout.export_atlas`).
 
 Chaque contrôle porte le numéro du bogue qu'il garde :
 
@@ -34,14 +35,17 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   étiquetée, trait par défaut, aucun avertissement ;
 - [bogue 3] la couche ajoutée par `layer.add` n'est au-dessus d'aucune couche de points ou de
   lignes, et son remplissage laisse voir la carte ;
-- [bogue 7] de même pour les résultats de polygones d'un plan précédent (décompte des villages
-  par commune, GeoJSON du noyau), que l'export suivant ne met pas en évidence, malgré les
-  sorties opaques déjà posées au-dessus des points ;
 - [bogue 4] chaque page d'atlas : marge d'au moins 10 % de l'entité de chaque côté, entité sur au
   plus 75 % du cadre, barre d'échelle de 20 à 80 mm aux graduations distinctes ; le geste écrit
   un PDF d'une page par site ;
 - [bogue 5] A4 portrait : les données couvrent au moins 45 % de la page, légende et barre sous la
-  carte, rien hors de la page ni chevauché, légende au-dessus des sources.
+  carte, rien hors de la page ni chevauché, légende au-dessus des sources ;
+- [bogue 7] de même pour les résultats de polygones d'un plan précédent (décompte des villages
+  par commune, GeoJSON du noyau), que l'export suivant ne met pas en évidence, malgré les
+  sorties opaques déjà posées au-dessus des points ;
+- [bogue 8] chaque export simple porte sa barre d'échelle : entière sur la page, graduations
+  chiffrées et distinctes, sans chevaucher la carte, la légende, les textes (sources, encart des
+  carrés MGRS) ni la bande des étiquettes du carroyage sous la carte.
 
 Chaque PDF est rendu en PNG à côté (GDAL, 60 dpi, une image par page) : les regarder fait partie
 de la vérification (CLAUDE.md §8, « PDF vérifié »). Termine par `RÉSULTAT : OK` ou
@@ -170,6 +174,10 @@ def _grid_rows(carte):
             "extent": carte.extent(),
             "frame": _rect(carte),
             "map_crs": carte.crs() if carte.crs().isValid() else project.crs(),
+            # Bande des étiquettes sous le cadre : écart au cadre plus hauteur des chiffres, prise
+            # aux trois quarts du corps (pt -> mm), comme QGIS les place.
+            "label_band": (g.annotationFrameDistance() + 0.75 * g.annotationTextFormat().size() * 25.4 / 72
+                           if g.annotationEnabled() else 0.0),
         })
     return rows
 
@@ -196,6 +204,7 @@ def _spy_export(self, *args, **kwargs):
             row["legend"] = _rect(item)
         elif isinstance(item, QgsLayoutItemScaleBar):
             row["scalebar"] = _rect(item)
+            row["bar_labels"] = bar_labels(item)
         elif isinstance(item, QgsLayoutItemPicture):
             row["arrow"] = _rect(item)
         elif isinstance(item, QgsLayoutItemLabel):
@@ -561,6 +570,32 @@ def check_portrait(row):
     check(5, "A4 portrait : rien hors de la page ni chevauché, légende au-dessus des sources", not faults, faults)
 
 
+def check_scalebar(label, row):
+    """Bogue 8 : la barre d'échelle est posée, entière sur la page, chiffrée, et ne chevauche ni
+    la carte, ni la légende, ni un texte, ni la bande des étiquettes du carroyage sous la carte."""
+    bar = row.get("scalebar")
+    if not bar:
+        check(8, "%s : barre d'échelle posée" % label, False)
+        return
+    w, h = row["page"]
+    labels = row.get("bar_labels") or []
+    faults = []
+    if bar[0] < -0.5 or bar[1] < -0.5 or bar[0] + bar[2] > w + 0.5 or _bottom(bar) > h + 0.5:
+        faults.append("hors de la page %s" % (bar,))
+    if len(labels) < 2 or len(set(labels)) != len(labels) or labels[-1] == labels[0]:
+        faults.append("graduations %s" % labels)
+    others = [("carte", row.get("map")), ("légende", row.get("legend"))]
+    others += [("texte « %s »" % text[:20], r) for text, r in row["labels"]]
+    faults += ["chevauche %s" % name for name, r in others if r and _overlap(bar, r)]
+    band = max([g["label_band"] for g in row["grids"]] or [0.0])
+    carte = row.get("map")
+    under_map = carte and bar[0] < carte[0] + carte[2] and bar[0] + bar[2] > carte[0] and bar[1] >= carte[1]
+    if under_map and bar[1] < _bottom(carte) + band - 0.2:
+        faults.append("dans la bande des étiquettes du carroyage (%.1f mm sous la carte)" % band)
+    check(8, "%s : barre d'échelle sur la page, graduations %s, sans chevauchement" % (label, labels),
+          not faults, faults)
+
+
 def bar_labels(scalebar):
     fmt = scalebar.numericFormat()
     context = QgsNumericFormatContext()
@@ -621,6 +656,11 @@ CASES = [
     ("utm-1-km", {"grid": dict(UTM, interval={"value": 1, "unit": "km"})}, "dense"),
     ("utm-10-km", {"grid": dict(UTM, interval={"value": 10, "unit": "km"})}, "reasonable"),
     ("graticule-0-01", {"grid": {"kind": "degrees", "interval": {"value": 0.01, "unit": "deg"}}}, "dense"),
+    # Bogue 8 : A3 paysage, carroyage MGRS de 10 km ; zone et carrés écrits ici pour l'emprise du
+    # projet (le noyau les remplit, hors de cette sonde : l'encart, dans la carte, ne touche pas la barre).
+    ("mgrs-10-km-a3", {"page_size": "a3", "orientation": "landscape",
+                       "grid": {"kind": "mgrs", "interval": {"value": 10, "unit": "km"}, "epsg": EPSG,
+                                "squares": ["31T DJ", "31T EJ"]}}, "mgrs"),
 ]
 
 
@@ -637,12 +677,13 @@ def run(index):
     def done(result=None, error=None):
         try:
             if error is not None or len(captures) == before:
-                check({"legend": 1, "portrait": 5}.get(kind, 2), "%s : export" % label, False,
+                check({"legend": 1, "portrait": 5, "mgrs": 8}.get(kind, 2), "%s : export" % label, False,
                       error and (error.code, error.message))
             else:
                 pdfs.append(out)
                 print("PDF %s : %s" % (label, out))
                 row = captures[-1]
+                check_scalebar(label, row)
                 if kind in ("legend", "portrait"):
                     check_legend(label, row.get("legend_rows"))
                 if kind == "portrait":
@@ -651,6 +692,10 @@ def run(index):
                     check_dense_grid(label, row, result)
                 elif kind == "reasonable":
                     check_reasonable_grid(label, row, result)
+                elif kind == "mgrs":
+                    check(8, "%s : encart des carrés MGRS posé" % label,
+                          "grid_squares" in (result or {}).get("items", []) or any(
+                              t.startswith("Carroyage MGRS") for t, _ in row["labels"]))
         except Exception:
             traceback.print_exc(file=sys.stdout)
             check(0, "%s : aucune exception" % label, False)
