@@ -3,7 +3,7 @@ title: "La légende du PDF n'affiche plus « Band 1 (Gray) » sous les rasters �
 type: 'bugfix'
 ticket: '15'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '4b54c3fe40a0147e5b9d85f398b935df9aee428f'
 route: 'oneshot'
 route_source: 'auto'

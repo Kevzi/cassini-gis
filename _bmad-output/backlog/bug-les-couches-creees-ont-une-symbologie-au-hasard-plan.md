@@ -3,7 +3,7 @@ title: "Les couches vecteur créées par une demande reçoivent un style par dé
 type: 'bugfix'
 ticket: '13'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: 'e7572765e4be919a0eecc675717ed11872d36bfd'
 route: 'full'
 route_source: 'auto'

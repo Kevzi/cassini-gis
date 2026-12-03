@@ -3,7 +3,7 @@ title: 'Le modèle voit les fichiers de données posés à côté du projet'
 type: 'bugfix'
 ticket: '11'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '8c17dd8865f5364deb25eb86032bb0499db41e10'
 route: 'full'
 route_source: 'auto'

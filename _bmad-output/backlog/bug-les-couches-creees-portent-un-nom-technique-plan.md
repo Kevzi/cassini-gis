@@ -3,7 +3,7 @@ title: "Les couches créées par une demande portent un nom lisible, composé pa
 type: 'bugfix'
 ticket: '12'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '5339852453714170e88cbd9779e93e8ce977b32b'
 route: 'full'
 route_source: 'auto'

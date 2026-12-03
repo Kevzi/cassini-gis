@@ -3,7 +3,7 @@ title: 'Le plan proposé montre sur combien d''objets porte chaque étape'
 type: 'feature'
 ticket: '14'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '659524ca3900846753afc6ec54e731f83001bee0'
 route: 'full'
 route_source: 'auto'
