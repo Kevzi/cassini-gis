@@ -301,6 +301,7 @@ Ne commence pas une étape tant que la précédente n'est pas testée et commit�
   on ne les re-décide pas : une décision qui en contredit une se signale avant
   d'agir.
 - Entrées de risque `high` (rejeu, canal, analyses) : relecture à plusieurs lentilles (`thorough`), pas la seule relecture `quick` (rétro de l'epic 9, A6).
+- Un PDF n'est « vérifié » que rendu sous QGIS réel avec les vraies polices (`QT_QPA_PLATFORM=windows`, jamais `offscreen`), sur un projet chargé (sonde `qgis-plugin/tests/probe_pdf_charge.py`), converti en image (`gdal_translate`, 60 dpi) et regardé : légende, étiquettes, carroyage et ordre des couches compris. Des valeurs justes ne suffisent pas (ticket 6 du backlog).
 - Ne construire un ticket de fermeture (refactor sweep, suite de bout en bout) qu'une fois construites toutes les entrées qu'il attend dans `after` (rétro de l'epic 9, A1).
 - Si quelque chose ne marche pas après deux essais, s'arrêter et expliquer le
   problème au lieu d'empiler des correctifs.
