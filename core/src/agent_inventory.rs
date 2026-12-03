@@ -9,7 +9,7 @@
 //!  "layers": [{"layer_id": "...", "name": "...", "kind": "vector", "geometry": "MultiPolygon",
 //!              "epsg": 2154, "feature_count": 120, "source": "plu.gpkg",
 //!              "fields": [{"name": "typezone", "type": "string", "values": ["N", "U"]}]}],
-//!  "unloaded_files": []}
+//!  "unloaded_files": [{"path": "donnees/cantons.gpkg", "kind": "vector"}]}
 //! ```
 //!
 //! La traduction vit ici, dans le noyau, pour que l'extension garde un contrat stable de faits
@@ -54,8 +54,21 @@
 //! passent la demande ; le noyau y ajoute le dernier plan lu dans le journal, et, pour une
 //! redemande élargie, les couches à détailler en plus. L'IA externe, elle, lit `project.inventory`
 //! brut (AD-29).
+//!
+//! **Fichiers à côté du projet** (bug 11, 2026-12-03). `agent_inventory` rend `unloaded_files`
+//! vide : l'extension ne parcourt pas le disque. Le noyau, lui, liste en lecture seule et de façon
+//! bornée les fichiers de données du dossier du projet (`data_files`), et `with_unloaded_files` en
+//! montre au plus `MAX_UNLOADED_FILES` au modèle, chemins relatifs au projet, avant la vue triée :
+//! ils comptent donc dans les budgets de la vue. `project.inventory` brut et le journal n'en
+//! portent rien.
 
+mod project_files;
 mod sorted_view;
+
+pub use project_files::{
+    data_files, with_unloaded_files, DataFile, MAX_DEPTH, MAX_ENTRIES_READ, MAX_PATH_CHARS,
+    MAX_UNLOADED_FILES,
+};
 
 pub use sorted_view::{
     sorted_view, sorted_view_learned, LastPlan, ViewLimits, DETAIL_MAX_CHARS, DETAIL_MAX_FIELDS,
@@ -587,7 +600,8 @@ pub fn agent_inventory(raw: &Value) -> Value {
     if let Some(code) = raw.get("extent").and_then(utm_epsg) {
         project.insert("utm_epsg".into(), json!(code));
     }
-    // L'extension ne parcourt pas le disque : aucun fichier non ouvert n'est connu.
+    // L'extension ne parcourt pas le disque : aucun fichier non ouvert n'est connu ici. Le noyau
+    // remplit la liste depuis le dossier du projet (`with_unloaded_files`, bug 11).
     json!({"project": project, "layers": layers, "unloaded_files": []})
 }
 

@@ -504,7 +504,7 @@ const STOP_WORDS: &[&str] = &[
 
 /// Les mots normalisés de `text` : minuscules, accents ôtés, découpe sur tout ce qui n'est ni
 /// lettre ni chiffre, mots vides retirés, `s` ou `x` final ôté au-delà de 3 lettres.
-fn words(text: &str) -> Vec<String> {
+pub(super) fn words(text: &str) -> Vec<String> {
     let folded = fold(text);
     folded
         .split(|c: char| !c.is_alphanumeric())

@@ -2759,6 +2759,76 @@ fn the_composer_sees_the_inventory_in_the_learned_shape() {
     c.close().1.unwrap();
 }
 
+/// Bug 11 : le compositeur voit dans `unloaded_files` le fichier de données posé à côté du projet,
+/// en chemin relatif, sans la couche ouverte ni le résultat du dossier de travail, et sans aucun
+/// chemin absolu. Un `layer.add` sur un fichier inventé devient une question `guard` (rien n'est
+/// gardé) ; sur le fichier montré, ou sur un fichier écrit dans la demande, le plan est gardé.
+#[test]
+fn the_model_sees_the_files_beside_the_project_and_an_invented_file_is_guarded() {
+    let dir = temp_dir();
+    for file in [
+        "communes.gpkg",
+        "donnees/limites_cantons.gpkg",
+        "p.cassini/1-analysis.buffer.gpkg",
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"x").unwrap();
+    }
+    let add = |path: &str| {
+        json!({"kind": "calls", "calls": [
+        {"command": "layer.add", "params": {"path": path}}]})
+    };
+    let composer = composer(add("data/x.gpkg")).unwrap();
+    composer
+        .first
+        .borrow_mut()
+        .extend([add("cantons.gpkg"), add("donnees/limites_cantons.gpkg")]);
+    let seen = composer.seen.clone();
+    let mut c = Client::start_in(dir.clone(), CANCEL_GRACE, Some(composer));
+    c.hello_with(&["layer.add", "project.inventory"]);
+    let propose = |c: &Client, id: u64, request: &str| -> Value {
+        c.send(json!({"jsonrpc":"2.0","id":id,"method":"plan.propose",
+                "params":{"request":request}}));
+        let order = c.recv();
+        assert_eq!(order["params"]["command"], "project.inventory");
+        c.send(reply(
+            &order["id"],
+            json!({"project_crs": "EPSG:2154", "layers": [
+                {"layer_id": "communes_1", "name": "Communes", "source": "communes.gpkg",
+                 "crs": "EPSG:2154", "kind": "vector", "geometry": "MultiPolygon",
+                 "feature_count": 3, "fields": []}]}),
+        ));
+        let answer = c.recv();
+        assert_eq!(answer["id"], id, "{answer}");
+        answer
+    };
+
+    // Chemin inventé : question du garde-fou, aucun plan gardé.
+    let invented = propose(&c, 2, "Ajoute les limites des cantons");
+    assert_eq!(invented["result"]["source"], "guard", "{invented}");
+    let question = invented["result"]["question"].as_str().unwrap();
+    assert!(question.contains("« cantons.gpkg »"), "{question}");
+    assert!(invented["result"].get("plan_id").is_none());
+    let view = seen.lock().unwrap()[0].clone();
+    assert_eq!(
+        view["unloaded_files"],
+        json!([{"path": "donnees/limites_cantons.gpkg", "kind": "vector"}])
+    );
+    let absolute = dir.to_string_lossy().replace('\\', "/");
+    assert!(!view.to_string().replace("\\\\", "/").contains(&absolute));
+    assert!(!question.contains(&absolute));
+
+    // Le fichier montré : le plan est gardé.
+    let shown = propose(&c, 3, "Ajoute les limites des cantons");
+    assert!(shown["result"]["plan_id"].is_string(), "{shown}");
+
+    // Un fichier hors de la liste, écrit dans la demande : le plan est gardé.
+    let written = propose(&c, 4, "Ouvre data/x.gpkg");
+    assert!(written["result"]["plan_id"].is_string(), "{written}");
+    c.close().1.unwrap();
+}
+
 /// Ticket 5.19 : le compositeur voit des identifiants courts ; le plan qu'il rend en courts est
 /// retraduit vers les identifiants de QGIS avant d'être vérifié, gardé, montré et exécuté.
 #[test]

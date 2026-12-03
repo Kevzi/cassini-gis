@@ -314,6 +314,11 @@ impl<'a> Session<'a> {
         self.next_step
     }
 
+    /// Dossier du fichier de projet (chemin absolu du poste : jamais journalisé ni montré).
+    pub fn project_dir(&self) -> &Path {
+        &self.project_dir
+    }
+
     /// Le dossier de travail (AD-10).
     pub fn work_dir(&self) -> &Path {
         &self.work_dir

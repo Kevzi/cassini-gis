@@ -9,6 +9,8 @@
 //! sauf un raster (`RasterPath`), dont `step:k` devient le repère `out:<ligne du journal>.1`.
 //! Avant d'être gardé, le plan du modèle est complété par les conversions de points
 //! (`plan_completion`, ticket 11.22) : seul `plan.propose` le fait, jamais `command.run`.
+//! Avant tout, le garde-fou des fichiers (`file_guard`, bug 11) change en question un
+//! `layer.add` sur un fichier ni montré au modèle ni écrit dans la demande.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -17,11 +19,13 @@ use serde_json::{json, Value};
 
 use super::{invalid_params, is_available, Channel, RpcError, State};
 use crate::agent_inventory::{
-    agent_inventory, sorted_view_learned, LastPlan, ModelInventory, ShortIds, ViewLimits, WorkFile,
+    agent_inventory, data_files, sorted_view_learned, with_unloaded_files, DataFile, LastPlan,
+    ModelInventory, ShortIds, ViewLimits, WorkFile,
 };
 use crate::dem::epsg_of;
 use crate::error::ErrorReport;
 use crate::exec::Executor;
+use crate::file_guard::guard_files;
 use crate::journal::{intermediate_files, last_plan};
 use crate::plan::{raster_markers, resolve_references, Plan};
 use crate::plan_completion::{complete_conversions, TRANSFORM_POINT};
@@ -134,11 +138,16 @@ fn read_view_for_warmup(state: &State<'_>) -> Option<ModelInventory> {
     state.link.warming.set(false);
     let raw = raw.ok()?;
     let work_dir = state.session.as_ref().map(|s| s.work_dir().to_path_buf());
+    let project_dir = state
+        .session
+        .as_ref()
+        .map(|s| s.project_dir().to_path_buf());
     let journal = state.session.as_ref().map(|s| s.journal_path());
     let registry = state.registry;
     let now = Snapshot {
         learned: agent_inventory(&raw),
         files: work_dir.as_deref().map(work_files).unwrap_or_default(),
+        data: project_dir.as_deref().map(data_files).unwrap_or_default(),
         intermediates: journal
             .as_deref()
             .map(|j| intermediate_files(registry, j))
@@ -244,6 +253,10 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
         return Err(unavailable());
     };
     let work_dir = state.session.as_ref().map(|s| s.work_dir().to_path_buf());
+    let project_dir = state
+        .session
+        .as_ref()
+        .map(|s| s.project_dir().to_path_buf());
     let journal = state.session.as_ref().map(|s| s.journal_path());
     let registry = state.registry;
     // Les commandes que le modèle peut voir : celles de la règle d'AD-7, ni plus ni moins que
@@ -277,13 +290,15 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
             // sont déduites du journal du projet, relu à chaque proposition, et reconnues par leur
             // fichier : la règle tient après une relance du noyau ou un rejeu (5.34). Au-dessus du
             // seuil, la vue est triée par la demande et le dernier plan exécuté, lu lui aussi dans
-            // le journal (5.46, 5.48).
+            // le journal (5.46, 5.48). Les fichiers de données posés à côté du projet, lus par le
+            // noyau, remplissent `unloaded_files` (bug 11).
             let raw = Channel { link: link.clone() }
                 .execute("project.inventory", json!({}))
                 .map_err(ErrorReport::from)?;
             let now = Snapshot {
                 learned: agent_inventory(&raw),
                 files: work_dir.as_deref().map(work_files).unwrap_or_default(),
+                data: project_dir.as_deref().map(data_files).unwrap_or_default(),
                 intermediates: journal
                     .as_deref()
                     .map(|j| intermediate_files(registry, j))
@@ -326,6 +341,11 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
             .compose(state.registry, &available, request, model, &mut inventory)
             .map_err(RpcError::business)?;
     }
+    // Garde-fou des fichiers (AD-23, bug 11) sur le plan final, première composition ou
+    // redemande : un `layer.add` sur un fichier ni montré au modèle ni écrit dans la demande
+    // devient une question `guard`, et rien n'est gardé.
+    let shown_inventory = shown.as_ref().map(|(view, _)| &view.inventory);
+    plan = guard_files(plan, shown_inventory.unwrap_or(&Value::Null), request);
     let (short_ids, left_out) = match shown {
         Some((view, ids)) => (ids, view.left_out),
         None => (ShortIds::default(), Vec::new()),
@@ -339,7 +359,8 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
         ));
     }
     // Une question est une réplique, pas un plan : rien n'est gardé, aucun `plan_id`.
-    // Sa provenance est toujours explicite : `model`, ou `guard` (AD-23, coordonnées ou attributs).
+    // Sa provenance est toujours explicite : `model`, ou `guard` (AD-23, coordonnées, attributs
+    // ou fichiers).
     if let Plan::Question { question, source } = &plan {
         let question = short_ids.restore_text(question);
         let mut answer = json!({"question": question, "source": source.as_str()});
@@ -385,19 +406,23 @@ pub(super) fn propose(state: &mut State<'_>, params: Option<&Value>) -> Result<V
 }
 
 /// Ce que la vue du modèle lit d'un état du projet : l'inventaire dans la forme apprise, les
-/// fichiers du dossier de travail, les intermédiaires et le dernier plan déduits du journal.
+/// fichiers du dossier de travail, les fichiers de données du dossier du projet (bug 11), les
+/// intermédiaires et le dernier plan déduits du journal.
 struct Snapshot {
     learned: Value,
     files: Vec<WorkFile>,
+    data: Vec<DataFile>,
     intermediates: std::collections::HashSet<String>,
     last: LastPlan,
 }
 
 impl Snapshot {
-    /// La vue de `request`, `wanted` (identifiants QGIS) détaillées en plus.
+    /// La vue de `request`, `wanted` (identifiants QGIS) détaillées en plus. Les fichiers non
+    /// ouverts montrés (`unloaded_files`) sont choisis pour `request` avant la vue, et comptent
+    /// donc dans ses budgets.
     fn view(&self, request: &str, wanted: &[String]) -> (ModelInventory, ShortIds) {
         sorted_view_learned(
-            self.learned.clone(),
+            with_unloaded_files(self.learned.clone(), &self.data, request),
             &self.files,
             &self.intermediates,
             &self.last,

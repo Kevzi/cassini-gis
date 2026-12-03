@@ -969,3 +969,42 @@ fn under_the_budget_nothing_is_left_out_and_intermediates_do_not_count() {
     );
     assert!(view.left_out.is_empty());
 }
+
+#[test]
+fn the_unloaded_files_survive_the_sorted_view_above_the_threshold() {
+    // Bug 11 : les fichiers posés à côté du projet restent dans la vue triée d'un gros projet.
+    let raw = json!({"project_name": "p", "project_crs": "EPSG:2154", "layers": [plu()]});
+    let files = [
+        DataFile {
+            path: "donnees/limites_cantons.gpkg".to_string(),
+            kind: "vector",
+        },
+        DataFile {
+            path: "dem/nord.tif".to_string(),
+            kind: "raster",
+        },
+    ];
+    let request = "ajoute les limites des cantons";
+    let learned = with_unloaded_files(agent_inventory(&raw), &files, request);
+    let limits = ViewLimits {
+        threshold: 0,
+        ..ViewLimits::default()
+    };
+    let (view, _) = sorted_view_learned(
+        learned,
+        &[],
+        &HashSet::new(),
+        &LastPlan::default(),
+        request,
+        &[],
+        &limits,
+    );
+    assert!(view.inventory.get("index").is_some(), "vue triée attendue");
+    assert_eq!(
+        view.inventory["unloaded_files"],
+        json!([
+            {"path": "donnees/limites_cantons.gpkg", "kind": "vector"},
+            {"path": "dem/nord.tif", "kind": "raster"}
+        ])
+    );
+}
