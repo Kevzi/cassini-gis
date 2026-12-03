@@ -45,7 +45,9 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   sorties opaques déjà posées au-dessus des points ;
 - [bogue 8] chaque export simple porte sa barre d'échelle : entière sur la page, graduations
   chiffrées et distinctes, sans chevaucher la carte, la légende, les textes (sources, encart des
-  carrés MGRS) ni la bande des étiquettes du carroyage sous la carte.
+  carrés MGRS) ni la bande des étiquettes du carroyage sous la carte ;
+- [bogue 9] la ligne des sources de chaque export et de l'atlas tient dans son cadre (texte
+  renvoyé à la ligne comme QGIS le dessine), cadre entier sur la page.
 
 Chaque PDF est rendu en PNG à côté (GDAL, 60 dpi, une image par page) : les regarder fait partie
 de la vérification (CLAUDE.md §8, « PDF vérifié »). Termine par `RÉSULTAT : OK` ou
@@ -88,6 +90,7 @@ from qgis.core import (  # noqa: E402
     QgsLayoutItemMapGrid,
     QgsLayoutItemPicture,
     QgsLayoutItemScaleBar,
+    QgsLayoutUtils,
     QgsLineSymbol,
     QgsMarkerSymbol,
     QgsNumericFormatContext,
@@ -99,6 +102,7 @@ from qgis.core import (  # noqa: E402
     QgsSimpleLegendNode,
     QgsSingleSymbolRenderer,
     QgsSymbol,
+    QgsTextRenderer,
     QgsUnitTypes,
     QgsVectorFileWriter,
     QgsVectorLayer,
@@ -182,6 +186,42 @@ def _grid_rows(carte):
     return rows
 
 
+def needed_height(layout, item):
+    """Hauteur (mm) que demande le texte de l'étiquette, au plus large de deux comptes de lignes :
+    le moteur de texte de QGIS à 300 dpi (à la résolution de l'écran, l'arrondi des petites polices
+    fait compter une ligne de moins que le PDF n'en a), et une coupure aux espaces mesurée par
+    `QgsLayoutUtils.textWidthMM` sur toute la largeur (le moteur seul a compté une ligne de moins
+    que le PDF A4 paysage)."""
+    context = QgsLayoutUtils.createRenderContextForLayout(layout, None, 300)
+    k = context.scaleFactor()
+    fmt = item.textFormat()
+    width = _rect(item)[2] - 2 * item.marginX()
+    font = fmt.toQFont()
+    font.setPointSizeF(fmt.size())
+    lines, current = 1, ""
+    for word in item.text().split(" "):
+        candidate = word if not current else current + " " + word
+        if current and QgsLayoutUtils.textWidthMM(font, candidate) > width:
+            lines, current = lines + 1, word
+        else:
+            current = candidate
+    count = max(lines, len(QgsTextRenderer.wrappedText(context, item.text(), width * k, fmt)))
+    return QgsTextRenderer.textHeight(context, fmt, ["Hg"] * count, Qgis.TextLayoutMode.Rectangle) / k + 2 * item.marginY()
+
+
+def check_sources(label, row):
+    """Bogue 9 : la ligne des sources tient dans son cadre, cadre entier sur la page."""
+    found = [(text, r) for text, r in row["labels"] if text.startswith("Sources")]
+    if not found or "sources_need" not in row:
+        check(9, "%s : ligne des sources posée" % label, False)
+        return
+    text, r = found[0]
+    w, h = row["page"]
+    need = row["sources_need"]
+    check(9, "%s : sources dans leur cadre (%.1f mm pour %.1f mm), sur la page" % (label, need, r[3]),
+          need <= r[3] + 0.2 and _bottom(r) <= h + 0.5 and r[0] + r[2] <= w + 0.5, text[-60:])
+
+
 def _spy_export(self, *args, **kwargs):
     layout = self.layout()
     row = {"legend": None, "grids": [], "labels": []}
@@ -209,6 +249,8 @@ def _spy_export(self, *args, **kwargs):
             row["arrow"] = _rect(item)
         elif isinstance(item, QgsLayoutItemLabel):
             row["labels"].append((item.text(), _rect(item)))
+            if item.text().startswith("Sources"):
+                row["sources_need"] = needed_height(layout, item)
     captures.append(row)
     return result
 
@@ -609,6 +651,14 @@ def check_atlas_pages():
         atlas = mounted.layout.atlas()
         carte = [i for i in mounted.layout.items() if isinstance(i, QgsLayoutItemMap) and i.hasBackground()][0]
         scalebar = [i for i in mounted.layout.items() if isinstance(i, QgsLayoutItemScaleBar)][0]
+        size = mounted.layout.pageCollection().page(0).pageSize()
+        page_row = {"labels": [(i.text(), _rect(i)) for i in mounted.layout.items()
+                               if isinstance(i, QgsLayoutItemLabel)],
+                    "page": (size.width(), size.height())}
+        for item in mounted.layout.items():
+            if isinstance(item, QgsLayoutItemLabel) and item.text().startswith("Sources"):
+                page_row["sources_need"] = needed_height(mounted.layout, item)
+        check_sources("atlas", page_row)
         for index in range(mounted.page_count):
             atlas.seekTo(index)
             feature = atlas.layout().reportContext().feature()
@@ -684,6 +734,7 @@ def run(index):
                 print("PDF %s : %s" % (label, out))
                 row = captures[-1]
                 check_scalebar(label, row)
+                check_sources(label, row)
                 if kind in ("legend", "portrait"):
                     check_legend(label, row.get("legend_rows"))
                 if kind == "portrait":

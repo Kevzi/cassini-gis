@@ -136,6 +136,60 @@ class GridError(Exception):
     géographique pour un quadrillage, cadre hors du système) : aucun export n'a eu lieu."""
 
 
+# Ligne des sources (bogue 9 du backlog) : tailles de police essayées, en points sur la page de
+# base, de la taille d'origine jusqu'à `MIN_SOURCES_POINTS` ; si même là elle déborde de son cadre,
+# elle est abrégée (« … et N autres »). La liste complète reste dans le résultat (`sources`).
+MIN_SOURCES_POINTS = 6
+SOURCES_PREFIX = "Sources : "
+SOURCES_MORE = " … et %d autres"
+SOURCES_ONE_MORE = " … et 1 autre"
+SOURCES_NONE = "%d (liste trop longue pour la page)"
+
+
+def split_sources(text):
+    """Entrées de la ligne des sources (`describe_sources`) : la liste coupée aux virgules hors
+    des parenthèses (« mnt.tif (5 m, fichier du …) » reste entière). Rend None si le texte n'a pas
+    la forme « Sources : a, b, … »."""
+    if not text.startswith(SOURCES_PREFIX):
+        return None
+    body, entries, depth, start = text[len(SOURCES_PREFIX):], [], 0, 0
+    for i, char in enumerate(body):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and body.startswith(", ", i):
+            entries.append(body[start:i])
+            start = i + 2
+    entries.append(body[start:])
+    return entries
+
+
+def abridged_sources(entries, kept):
+    """Ligne des sources réduite à ses `kept` premières entrées, suivie de « … et N autres » ;
+    sans aucune entrée gardée, le seul nombre des sources."""
+    rest = len(entries) - kept
+    if kept == 0:
+        return SOURCES_PREFIX + SOURCES_NONE % rest
+    text = SOURCES_PREFIX + ", ".join(entries[:kept])
+    if rest == 1:
+        return text + SOURCES_ONE_MORE
+    return text + (SOURCES_MORE % rest if rest > 0 else "")
+
+
+def longest_fitting(count, fits):
+    """Plus grand `k` de 0 à `count` tel que `fits(k)`, `fits` étant décroissant (vrai jusqu'à un
+    rang, faux au-delà) ; 0 si même `fits(1)` est faux."""
+    low, high = 0, count
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
 def page_dimensions(page):
     """(largeur, hauteur) en mm d'une page (`size`, `orientation`) ; None : A4 paysage."""
     if page is None:
@@ -1018,8 +1072,10 @@ class LayoutBackend(QgisBackend):
         # lignes de sources détaillées tiennent au-dessus du pied (relevé sur le rendu A3).
         if footer:
             sources_label = label(sources_text, frames["sources_footer"], 7)
+            fit_sources(layout, sources_label, 7, points)
         else:
             sources_label = label(sources_text, frames["sources"], 8)
+            fit_sources(layout, sources_label, 8, points)
 
         # Relu depuis la mise en page elle-même : un élément absent ne peut pas être annoncé.
         by_type = {type(i): i for i in layout.items()}
@@ -1037,6 +1093,67 @@ class LayoutBackend(QgisBackend):
         placed = [key for key in EXPECTED_ITEMS + OPTIONAL_ITEMS if present[key]]
 
         return layout, carte, placed, warnings
+
+
+def wrap_words(text, width, measure):
+    """Lignes du texte renvoyé à la ligne aux espaces, chacune d'au plus `width` selon `measure`
+    (largeur d'un bout de texte) ; un mot plus large que `width` reste seul sur sa ligne."""
+    lines, current = [], ""
+    for word in text.split(" "):
+        candidate = word if not current else current + " " + word
+        if current and measure(candidate) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    lines.append(current)
+    return lines
+
+
+def text_height(layout, item, text):
+    """Hauteur en mm qu'il faut au texte `text` dans le cadre de l'étiquette `item`, comptée au
+    plus large de deux mesures des lignes (relevé sous QGIS 3.44.15 : chacune a, seule, compté une
+    ligne de moins que le PDF rendu sur l'un des gabarits) : le moteur de texte de QGIS mesuré à
+    300 dpi (`wrappedText`), et une coupure aux espaces selon `QgsLayoutUtils.textWidthMM` sur
+    97 % de la largeur. La hauteur des lignes est celle du moteur de texte."""
+    from qgis.core import Qgis, QgsLayoutUtils, QgsTextRenderer
+
+    text_format = item.textFormat()
+    font = text_format.toQFont()
+    font.setPointSizeF(text_format.size())
+    width = item.sizeWithUnits().width() - 2 * item.marginX()
+    context = QgsLayoutUtils.createRenderContextForLayout(layout, None, 300)
+    k = context.scaleFactor()
+    count = max(
+        len(QgsTextRenderer.wrappedText(context, text, width * k, text_format)),
+        len(wrap_words(text, width * 0.97, lambda part: QgsLayoutUtils.textWidthMM(font, part))),
+    )
+    height = QgsTextRenderer.textHeight(context, text_format, ["Hg"] * count, Qgis.TextLayoutMode.Rectangle)
+    return height / k + 2 * item.marginY()
+
+
+def fit_sources(layout, item, size, points):
+    """Fait tenir la ligne des sources dans son cadre (bogue 9 du backlog) : la police descend d'un
+    point à la fois de `size` à `MIN_SOURCES_POINTS` (en points de la page de base, `points` les
+    rapporte à la page) ; si le texte déborde encore, il garde ses premières entrées et finit par
+    « … et N autres ». Rend le texte posé."""
+    text = item.text()
+    room = item.sizeWithUnits().height()
+    text_format = item.textFormat()
+    for step in range(size, MIN_SOURCES_POINTS - 1, -1):
+        text_format.setSize(points(step))
+        item.setTextFormat(text_format)
+        if text_height(layout, item, text) <= room:
+            return text
+    entries = split_sources(text)
+    if entries is None or len(entries) < 2:
+        return text  # une seule entrée : rien à abréger, la plus petite police est gardée
+    kept = longest_fitting(
+        len(entries) - 1, lambda k: text_height(layout, item, abridged_sources(entries, k)) <= room
+    )
+    text = abridged_sources(entries, kept)
+    item.setText(text)
+    return text
 
 
 def _padded(box):

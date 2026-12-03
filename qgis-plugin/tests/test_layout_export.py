@@ -1194,5 +1194,38 @@ class FocusTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.out))
 
 
+
+class SourcesFitTest(unittest.TestCase):
+    """Bogue 9 : la ligne des sources se coupe en entrées et s'abrège en « … et N autres »."""
+
+    def test_split_keeps_the_details_in_parentheses(self):
+        text = "Sources : mnt.tif (5 m, fichier du 2025-03-14), gares.gpkg, a (b, c), d.shp"
+        self.assertEqual(
+            layout_export.split_sources(text),
+            ["mnt.tif (5 m, fichier du 2025-03-14)", "gares.gpkg", "a (b, c)", "d.shp"],
+        )
+        self.assertEqual(layout_export.split_sources("Sources : couches du projet (hors fichier)"),
+                         ["couches du projet (hors fichier)"])
+        self.assertIsNone(layout_export.split_sources("autre chose"))
+
+    def test_abridged_sources_says_how_many_are_left_out(self):
+        entries = ["a.gpkg", "b.gpkg", "c.gpkg", "d.gpkg"]
+        self.assertEqual(layout_export.abridged_sources(entries, 2), "Sources : a.gpkg, b.gpkg … et 2 autres")
+        self.assertEqual(layout_export.abridged_sources(entries, 4), "Sources : a.gpkg, b.gpkg, c.gpkg, d.gpkg")
+        self.assertEqual(layout_export.abridged_sources(entries, 3), "Sources : a.gpkg, b.gpkg, c.gpkg … et 1 autre")
+        self.assertEqual(layout_export.abridged_sources(entries, 0), "Sources : 4 (liste trop longue pour la page)")
+
+    def test_longest_fitting(self):
+        for limit in range(0, 12):
+            self.assertEqual(layout_export.longest_fitting(10, lambda k: k <= limit), min(limit, 10))
+        self.assertEqual(layout_export.longest_fitting(0, lambda k: True), 0)
+
+    def test_wrap_words_cuts_at_spaces(self):
+        wrap = layout_export.wrap_words
+        self.assertEqual(wrap("aa bb cc", 5, len), ["aa bb", "cc"])
+        self.assertEqual(wrap("aa bb cc", 100, len), ["aa bb cc"])
+        self.assertEqual(wrap("tres-long-mot x", 3, len), ["tres-long-mot", "x"])
+
+
 if __name__ == "__main__":
     unittest.main()
