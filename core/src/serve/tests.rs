@@ -1656,8 +1656,15 @@ fn replay_demo(c: &Client, id: u64, odd: Option<u64>) -> (Value, Vec<Value>) {
     c.send(json!({"jsonrpc":"2.0","id":id,"method":"journal.replay"}));
     let mut params = Vec::new();
     for step in 1..=5 {
-        let order = c.recv();
+        let mut order = c.recv();
         assert_eq!(order["method"], "order.execute", "{order}");
+        // Le nom d'une couche qui cite une couche de l'utilisateur se compose d'après
+        // l'inventaire, relu hors du journal (bogue 12).
+        if order["params"]["command"] == "project.inventory" {
+            c.send(reply(&order["id"], demo_inventory()));
+            order = c.recv();
+            assert_eq!(order["method"], "order.execute", "{order}");
+        }
         params.push(order["params"]["params"].clone());
         let count = if odd == Some(step) { 99 } else { 7 };
         c.send(demo_answer(&order, step, "r", count));
@@ -1683,13 +1690,30 @@ fn run_demo_plan() -> Client {
         let command = call["command"].as_str().unwrap();
         let order = if command == "analysis.buffer" {
             // Les gares sont en degrés, le projet en Lambert-93 : le tampon est calculé en
-            // EPSG:2154, sans étape ajoutée au plan (entrée 9.16).
+            // EPSG:2154, sans étape ajoutée au plan (entrée 9.16). Son nom reprend cette
+            // lecture de l'inventaire, sans relire (bogue 12).
             let order = c.expect_step_reading(&plan_id, step, command, demo_inventory());
             assert_eq!(order["params"]["params"]["work_epsg"], 2154, "{order}");
             order
+        } else if step <= 3 {
+            // Une étape qui cite une couche de l'utilisateur lit l'inventaire pour nommer la
+            // couche qu'elle pose (bogue 12).
+            c.expect_step_reading(&plan_id, step, command, demo_inventory())
         } else {
             c.expect_step(&plan_id, step, command)
         };
+        let expected = [
+            Some("plu : typezone = U (étape 1)"),
+            Some("Zones à moins de 500 m de gares (étape 2)"),
+            Some("parcelles dans le résultat de l'étape 1 (étape 3)"),
+            Some("Résultat de l'étape 3 dans le résultat de l'étape 2 (étape 4)"),
+            None,
+        ][i];
+        assert_eq!(
+            order["params"]["params"]["layer_name"].as_str(),
+            expected,
+            "{order}"
+        );
         // Un seul ordre à la fois : rien ne part avant la réponse.
         c.assert_silent();
         c.send(demo_answer(&order, step, "l", 7));
@@ -1721,6 +1745,10 @@ fn run_demo_plan() -> Client {
     assert_eq!(focus["hidden"], json!(["l_1", "l_2", "l_3"]));
     assert_eq!(focus["frame"], json!(["l_4"]));
     assert!(journal.iter().all(|l| !l.to_string().contains("step:")));
+    // Le nom des couches n'est jamais journalisé (bogue 12).
+    assert!(journal
+        .iter()
+        .all(|l| !l.to_string().contains("layer_name")));
     c.close().1.unwrap();
     c
 }
@@ -1750,6 +1778,18 @@ fn the_demo_plan_runs_then_replays_in_a_session_without_composer() {
     // La mise en évidence est relue, ses ids liés aux neufs, jamais recalculée (7.9).
     assert_eq!(params[4]["focus"]["results"][0]["layer_id"], "r_4");
     assert_eq!(params[4]["focus"]["hidden"], json!(["r_1", "r_2", "r_3"]));
+    // Les couches rejouées reçoivent les mêmes noms, recomposés de la même façon (bogue 12).
+    let names: Vec<Option<&str>> = params.iter().map(|p| p["layer_name"].as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            Some("plu : typezone = U (étape 1)"),
+            Some("Zones à moins de 500 m de gares (étape 2)"),
+            Some("parcelles dans le résultat de l'étape 1 (étape 3)"),
+            Some("Résultat de l'étape 3 dans le résultat de l'étape 2 (étape 4)"),
+            None,
+        ]
+    );
     assert_eq!(replayed["id"], 3);
     assert_eq!(replayed["result"], json!({"steps": 5, "identical": true}));
     // Le rejeu n'écrit pas le journal : identique octet pour octet.

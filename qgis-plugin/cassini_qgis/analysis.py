@@ -18,11 +18,11 @@ import contextlib
 import os
 
 try:  # importés à plat par les tests, en paquet par QGIS
-    from .gestures import GestureError
+    from .gestures import GestureError, layer_label
     from .inventory import QgisBackend as _ReadBackend
     from .layer_add import QgisBackend as _PlacingBackend, place_vector
 except ImportError:  # pragma: no cover
-    from gestures import GestureError
+    from gestures import GestureError, layer_label
     from inventory import QgisBackend as _ReadBackend
     from layer_add import QgisBackend as _PlacingBackend, place_vector
 
@@ -2592,13 +2592,15 @@ class ProcessingGesture:
                 return {"file": self._out}
             return {"file": self._out, "epsg": epsg}
         name = os.path.splitext(os.path.basename(self._out))[0]  # radical donné par le noyau (AD-10)
-        layer = backend.load_output(self._out, name)
+        # Affichée sous le nom lisible que le noyau compose (bogue 12) ; le résultat garde le
+        # radical, journalisé et comparé au rejeu.
+        layer = backend.load_output(self._out, layer_label(self._params, name))
         if layer is None:
             raise GestureError(FAILED, "La couche produite est illisible.")
         self._loaded = True
         result = {
             "layer_id": backend.id_of(layer),
-            "name": backend.name_of(layer),
+            "name": name,
             "feature_count": backend.feature_count(layer),
             "crs": backend.crs_of(layer),
         }

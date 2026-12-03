@@ -24,6 +24,12 @@ pub const INVENTORY: &str = "project.inventory";
 /// liste de `{command, params}`, ôtée du résultat avant toute journalisation ou comparaison.
 pub const ORDERS_FIELD: &str = "orders";
 
+/// Champ caché des paramètres d'un ordre qui pose une couche : le nom lisible que le noyau lui
+/// donne (`crate::layer_name`, bogue 12). Hors schéma, jamais journalisé ; le routeur l'ôte avant
+/// la validation et ne le rend qu'à l'exécutant QGIS, symétrique de [`ORDERS_FIELD`] côté
+/// résultat.
+pub const LAYER_NAME_FIELD: &str = "layer_name";
+
 /// Code rendu quand l'extension répond à un ordre par un résultat qui ne suit pas le schéma de
 /// sortie de la commande (AD-27).
 pub const BAD_RESULT: &str = "qgis.bad_result";

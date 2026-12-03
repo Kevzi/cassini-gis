@@ -123,6 +123,35 @@ erreur avec ce code :
 
 Une réponse à un `id` inconnu ou déjà soldé est ignorée.
 
+**Champ réservé `layer_name`** (bogue 12, 2026-12-03). Un ordre qui pose une couche dans le
+projet porte, dans ses paramètres, un champ caché `layer_name` : le nom lisible que le noyau a
+composé pour cette couche, en français, fini par « (étape N) » (« Pente (%) (étape 15) »,
+« Routes : largeur ≥ 5,5 (étape 4) », « Zones à moins de 5 km de Gares (étape 7) »). Il
+accompagne l'ouverture dictée d'une sortie (`layer.open_raster`, `layer.open_vector` sur un
+repère `out:k.n`, nommée d'après la commande de l'étape `k`) et une commande déléguée dont le
+résultat porte un `layer_id` (`analysis.buffer`, `analysis.select_by_attribute`…). Le noyau le
+compose d'après la commande, ses paramètres journalisés, son étape et le nom, lu à l'inventaire
+hors du journal, des couches de l'utilisateur qu'elle cite (une couche posée par une étape
+précédente est citée « résultat de l'étape k ») ; un inventaire illisible donne un nom plus court, jamais
+une erreur. Cette lecture de l'inventaire est un `order.execute` de `project.inventory` de plus
+avant l'ordre. En session, une lecture déjà faite dans l'étape (système de calcul d'un tampon)
+est reprise ; le rejeu, lui, la fait chaque fois qu'une couche de l'utilisateur est citée. Une
+annulation pendant cette lecture annule la commande : elle n'est pas lancée, rien n'est
+journalisé (le rejeu s'arrête à cette étape).
+
+- Ce champ est **hors schéma** : le noyau l'ajoute après la validation des paramètres, pour
+  l'exécutant QGIS seul. Donné par un appelant (`command.run`, IA externe, `cassini run`), c'est un
+  paramètre inconnu, refusé `registry.invalid_params` sans ligne au journal. Il n'est **jamais
+  journalisé** ; le rejeu le recompose de la même façon et le repasse.
+- Un journal écrit avant ce champ se rejoue à l'identique : quand un résultat journalisé (un
+  inventaire, une description de couche) cite une couche posée sous son radical, la comparaison
+  est refaite avec ce radical.
+- L'extension l'applique tel quel comme nom affiché de la couche ; absent, vide ou d'une autre
+  forme, elle garde le radical du fichier, comme avant. Elle ne calcule aucun nom (AD-5, AD-10).
+- Le fichier de sortie garde son nom technique, et le champ `name` du résultat reste son radical
+  (`15-terrain.slope`) : il est journalisé et comparé au rejeu.
+- Une couche de l'utilisateur (`layer.add`) n'est jamais renommée.
+
 Le code d'une erreur d'extension doit suivre `^qgis\.[a-z][a-z0-9_]*$`, 64 caractères au plus.
 Tout autre code (par exemple `registry.cancelled` ou `session.busy`, réservés au noyau) est remplacé
 par `order.failed` : le message garde alors le code reçu entre guillemets, borné à 200 caractères.

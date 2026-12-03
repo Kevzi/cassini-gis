@@ -64,6 +64,17 @@ class LayerOpenVectorTest(unittest.TestCase):
         self.assertEqual(backend.layers, [("vector_1", self.points, "1-terrain.peaks")])
         self.assertEqual(backend.expected, ["EPSG:2154"])
 
+    def test_the_name_given_by_the_core_names_the_layer_and_the_result_keeps_the_stem(self):
+        # Bogue 12 : le nom lisible vient du noyau, dans le champ caché `layer_name`.
+        backend = FakeBackend()
+        params = {"path": self.points, "layer_name": "Points hauts (étape 1)"}
+        result, error = run(self.gesture(backend), params)
+        self.assertIsNone(error)
+        self.assertEqual(
+            result, {"layer_id": "vector_1", "name": "1-terrain.peaks", "crs": "EPSG:2154"}
+        )
+        self.assertEqual(backend.layers, [("vector_1", self.points, "Points hauts (étape 1)")])
+
     def test_an_open_file_gets_a_new_layer(self):
         backend = FakeBackend()
         run(self.gesture(backend), {"path": self.points})

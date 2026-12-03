@@ -6,7 +6,9 @@ rejoue et sait laisser la couche d'origine hors de la carte. L'extension n'ouvre
 raster d'elle-même (le branchement du ticket 4.3 est retiré).
 
 Aucune décision ici : le chemin absolu est celui que le noyau donne (AD-9, AD-10), la couche
-est nommée du radical du fichier (`1-terrain.slope`). Chaque ordre ajoute une couche neuve,
+est nommée du nom lisible que le noyau compose et passe dans le champ caché `layer_name`
+(« Pente (°) (étape 1) », bogue 12), ou, sans lui, du radical du fichier (`1-terrain.slope`) ;
+le résultat garde toujours le radical sous `name`, journalisé et comparé au rejeu. Chaque ordre ajoute une couche neuve,
 même si le fichier est déjà ouvert : un second rejeu qui réécrit le même fichier de `replay/`
 doit obtenir une couche à lui, que le rejeu suivant pourra laisser hors de la carte, et son nom
 ne dépend jamais d'un renommage fait à la main. Un fichier absent ou illisible est une erreur nommée, qui ne
@@ -19,10 +21,10 @@ Le déroulé (ordonnanceur, annulation, ordre soldé une fois) est celui d'`open
 import os
 
 try:  # importé à plat par les tests, en paquet par QGIS
-    from .gestures import GestureError
+    from .gestures import GestureError, layer_label
     from .open_output import INVALID, OpenOutputGesture
 except ImportError:  # pragma: no cover
-    from gestures import GestureError
+    from gestures import GestureError, layer_label
     from open_output import INVALID, OpenOutputGesture
 
 
@@ -57,7 +59,7 @@ class LayerOpenRasterGesture(OpenOutputGesture):
         if not os.path.isfile(path):
             raise unreadable
         name = os.path.splitext(file_name)[0]
-        layer_id = self._backend.add_raster(path, name)
+        layer_id = self._backend.add_raster(path, layer_label(self._params, name))
         if not layer_id:
             raise unreadable
         return {"layer_id": layer_id, "name": name}

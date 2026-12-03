@@ -176,6 +176,7 @@ class FakeBackend:
 
     def load_output(self, path, name):
         self.loaded = path
+        self.loaded_name = name
         if not self.loadable:
             return None
         extra = {} if self.out_fields is None else {"fields": self.out_fields}
@@ -250,6 +251,23 @@ class BufferTest(unittest.TestCase):
         )
         self.assertTrue(os.path.exists(self.out))
         self.assertEqual(self.algorithms(b), ["native:buffer"])
+
+    def test_the_name_given_by_the_core_names_the_layer_and_the_result_keeps_the_stem(self):
+        # Bogue 12 : la couche est posée sous le nom lisible du noyau ; `name` reste le radical.
+        b = self.backend()
+        named = dict(self.params(), layer_name="Zones à moins de 500 m de Gares (étape 1)")
+        g, calls = start(self.entry, b, named)
+        b.finished(True, {})
+        result, error = calls[0]
+        self.assertIsNone(error)
+        self.assertEqual(result["name"], "1-analysis.buffer")
+        self.assertEqual(b.loaded_name, "Zones à moins de 500 m de Gares (étape 1)")
+        # Sans le champ : le radical, comme avant.
+        b = self.backend()
+        g, calls = start(self.entry, b, self.params())
+        b.finished(True, {})
+        self.assertEqual(b.loaded_name, "1-analysis.buffer")
+        self.assertEqual(calls[0][0]["name"], "1-analysis.buffer")
 
     def test_kilometers_equal_meters(self):
         b = self.backend()

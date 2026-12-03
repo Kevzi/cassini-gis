@@ -23,6 +23,20 @@ class GestureError(Exception):
         self.message = message
 
 
+# Champ caché des paramètres d'un ordre qui pose une couche : le nom lisible que le noyau lui
+# donne (bogue 12), hors schéma et jamais journalisé.
+LAYER_NAME = "layer_name"
+
+
+def layer_label(params, stem):
+    """Nom affiché de la couche posée : celui que le noyau a composé (`layer_name`), s'il est un
+    texte non vide ; sinon le radical du fichier, comme avant. Aucun nom n'est calculé ici."""
+    given = params.get(LAYER_NAME) if isinstance(params, dict) else None
+    if isinstance(given, str) and given.strip():
+        return given.strip()
+    return stem
+
+
 class GestureRegistry:
     def __init__(self):
         self._factories = {}

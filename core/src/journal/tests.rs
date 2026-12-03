@@ -2318,6 +2318,72 @@ fn a_core_raster_is_followed_by_a_dictated_opening_in_the_three_flows() {
 }
 
 #[test]
+fn a_dictated_opening_names_the_layer_after_its_step_and_replays_the_same_name() {
+    // Bogue 12 : le noyau compose le nom de la couche ouverte d'après la commande qui a écrit le
+    // raster et son étape ; le geste le reçoit dans le champ caché, le journal ne le voit pas.
+    let (dir, project, _) = temp_project();
+    with_dem(&dir);
+    let registry = Registry::standard();
+    let qgis = RasterQgis::new(false);
+    let calls = qgis.calls.clone();
+    let mut s = Session::open(&registry, &project)
+        .unwrap()
+        .with_qgis(qgis)
+        .with_raster_opening(true);
+    s.call("terrain.slope", slope_params()).unwrap();
+    // Un nom donné par l'appelant est refusé comme tout champ inconnu : seul le noyau le compose.
+    let err = s
+        .call(
+            "terrain.slope",
+            json!({"dem": "dem/plan.tif", "unit": "percent", "layer_name": "Choisi par l'appelant"}),
+        )
+        .unwrap_err();
+    assert_eq!(err.code, "registry.invalid_params");
+    s.call(
+        "terrain.slope",
+        json!({"dem": "dem/plan.tif", "unit": "percent"}),
+    )
+    .unwrap();
+    let names: Vec<Value> = calls
+        .borrow()
+        .iter()
+        .map(|(_, p)| p["layer_name"].clone())
+        .collect();
+    assert_eq!(
+        names,
+        [json!("Pente (°) (étape 1)"), json!("Pente (%) (étape 3)")]
+    );
+    let l = lines(&s);
+    // La ligne d'ouverture est celle d'avant : ni nom, ni champ en plus ; le fichier garde son nom.
+    assert_eq!(l[1]["params"], json!({"path": "out:1.1"}));
+    assert_eq!(l[1]["result"]["name"], "1-terrain.slope");
+    let raw = fs::read_to_string(s.journal_path()).unwrap();
+    assert!(
+        !raw.contains("layer_name") && !raw.contains("Pente") && !raw.contains("Choisi"),
+        "{raw}"
+    );
+    drop(s);
+    // Rejeu : mêmes noms, recomposés ; le résultat comparé reste identique.
+    let again = RasterQgis::new(false);
+    let replayed = again.calls.clone();
+    let report = Replay::load(&registry, &project)
+        .unwrap()
+        .run(
+            &Router::new(&registry).with_qgis(again),
+            &mut HashSet::new(),
+        )
+        .unwrap();
+    assert_eq!(report, identical(4));
+    let names_again: Vec<Value> = replayed
+        .borrow()
+        .iter()
+        .map(|(_, p)| p["layer_name"].clone())
+        .collect();
+    assert_eq!(names_again, names);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_line_of_sight_or_a_session_without_qgis_dictates_nothing() {
     let (dir, project, _) = temp_project();
     fs::copy(
@@ -5626,7 +5692,8 @@ fn an_isochrone_on_a_network_in_degrees_logs_the_metric_work_system() {
     assert_eq!(report, identical(2));
     assert_eq!(orders.borrow()[0]["work_epsg"], 2154);
     assert!(orders.borrow()[1].get("work_epsg").is_none());
-    assert_eq!(reads.get(), 0);
+    // Une seule lecture par couche posée, pour la nommer (bogue 12) : jamais le système.
+    assert_eq!(reads.get(), 2);
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -5652,7 +5719,8 @@ fn an_isochrone_line_without_work_crs_replays_as_before() {
         .unwrap();
     assert_eq!(report, identical(1));
     assert!(orders.borrow()[0].get("work_epsg").is_none());
-    assert_eq!(reads.get(), 0);
+    // La seule lecture nomme la couche posée (bogue 12).
+    assert_eq!(reads.get(), 1);
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -5772,8 +5840,9 @@ fn a_logged_work_crs_is_replayed_as_is_after_the_project_changed_its_system() {
             .unwrap();
         assert_eq!(report, identical(1));
         assert_eq!(buffers.borrow()[0]["work_epsg"], 2154);
-        // La ligne porte son système : l'inventaire n'est pas relu.
-        assert_eq!(reads.get(), 0);
+        // La ligne porte son système : l'inventaire n'est relu que pour nommer la couche
+        // posée (bogue 12), et le système journalisé reste celui d'origine.
+        assert_eq!(reads.get(), 1);
     }
     let _ = fs::remove_dir_all(dir);
 }
@@ -5812,7 +5881,8 @@ fn a_line_without_work_crs_replays_the_buffer_alone() {
         .unwrap();
     assert_eq!(report, identical(1));
     assert!(buffers.borrow()[0].get("work_epsg").is_none());
-    assert_eq!(reads.get(), 0);
+    // La seule lecture nomme la couche posée (bogue 12).
+    assert_eq!(reads.get(), 1);
     let _ = fs::remove_dir_all(dir);
     // Ligne ancienne sur une couche en degrés : même refus, sans compléter le système.
     let (dir, project, _) = temp_project();
@@ -5825,7 +5895,8 @@ fn a_line_without_work_crs_replays_the_buffer_alone() {
         .unwrap();
     assert_eq!(report, identical(1));
     assert!(buffers.borrow()[0].get("work_epsg").is_none());
-    assert_eq!(reads.get(), 0);
+    // La seule lecture nomme la couche posée (bogue 12).
+    assert_eq!(reads.get(), 1);
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -5999,8 +6070,10 @@ fn the_demo_plan_journals_its_focus_and_replays_it_with_bound_ids() {
     let exports = qgis.exports.clone();
     let inventories = qgis.inventories.clone();
     let mut s = demo_plan(&registry, &project, qgis);
-    // Un seul résultat : l'inventaire n'est lu que par le tampon (9.16), pas pour nommer.
-    assert_eq!(inventories.get(), 1);
+    // Un seul résultat : l'inventaire n'est pas lu pour nommer le résultat du PDF. Il l'est par
+    // le tampon (9.16, lecture reprise pour nommer sa couche), et pour nommer les couches des
+    // deux étapes qui citent une couche de l'utilisateur (bogue 12).
+    assert_eq!(inventories.get(), 3);
     assert_eq!(exports.borrow()[0]["focus"], demo_focus(1));
     let l = lines(&s);
     assert_eq!(l.len(), 5, "aucune étape ajoutée au plan (AD-23)");
@@ -6102,7 +6175,8 @@ fn several_results_read_the_inventory_to_be_named() {
     .unwrap();
     s.call_in_plan("layout.export_pdf", json!({"title": "Deux sélections"}), 3)
         .unwrap();
-    assert_eq!(inventories.get(), 1);
+    // Une lecture pour nommer chaque sélection posée (bogue 12), une pour nommer les résultats.
+    assert_eq!(inventories.get(), 3);
     let select = crate::focus::short_title(registry.spec("analysis.select_by_attribute").unwrap());
     let focus = exports.borrow()[0]["focus"].clone();
     // Titre court de la commande, borné pour laisser la place au nom de l'entrée.
@@ -6731,10 +6805,18 @@ struct ZonalQgis {
     count: std::cell::Cell<u32>,
     /// Chemins du raster reçus par la commande.
     rasters: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+    /// Noms de couche reçus par la commande (champ caché `layer_name`, bogue 12).
+    names: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
 impl Executor for ZonalQgis {
     fn execute(&self, id: &str, p: Value) -> Result<Value, RegistryError> {
+        // Le nom de la couche posée cite les communes, lues à l'inventaire (bogue 12).
+        if id == "project.inventory" {
+            return Ok(json!({"layers": [{
+                "layer_id": format!("communes_g{}_1", self.generation), "name": "Communes"
+            }]}));
+        }
         let n = self.count.get() + 1;
         self.count.set(n);
         match id {
@@ -6744,6 +6826,9 @@ impl Executor for ZonalQgis {
                 "name": "communes"
             })),
             "raster.zonal_statistics" => {
+                self.names
+                    .borrow_mut()
+                    .push(p["layer_name"].as_str().unwrap_or_default().to_string());
                 let raster = Path::new(p["raster"].as_str().unwrap());
                 assert!(
                     raster.is_absolute() && raster.is_file(),
@@ -6776,10 +6861,12 @@ fn zonal_statistics_on_a_previous_step_raster_keeps_the_marker_and_replays_ident
     with_dem(&dir);
     let registry = Registry::standard();
     let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let names = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let qgis = ZonalQgis {
         generation: 1,
         count: Default::default(),
         rasters: seen.clone(),
+        names: names.clone(),
     };
     let mut s = Session::open(&registry, &project).unwrap().with_qgis(qgis);
     s.call("terrain.slope", slope_params()).unwrap();
@@ -6802,6 +6889,8 @@ fn zonal_statistics_on_a_previous_step_raster_keeps_the_marker_and_replays_ident
     );
     assert_eq!(l[2]["id"], json!("raster.zonal_statistics"));
     assert_eq!(l[2]["layer_id"], json!("alt_g1_2"));
+    // La couche posée porte un nom lisible, jamais journalisé (bogue 12).
+    assert!(!l[2].to_string().contains("layer_name"), "{}", l[2]);
     drop(s);
 
     // Rejeu : le repère est résolu vers le dossier du rejeu, le résultat est identique.
@@ -6810,6 +6899,7 @@ fn zonal_statistics_on_a_previous_step_raster_keeps_the_marker_and_replays_ident
         generation: 2,
         count: Default::default(),
         rasters: replay_seen.clone(),
+        names: names.clone(),
     };
     let report = Replay::load(&registry, &project)
         .unwrap()
@@ -6832,6 +6922,14 @@ fn zonal_statistics_on_a_previous_step_raster_keeps_the_marker_and_replays_ident
         "{replayed}"
     );
     assert!(replayed.ends_with("1-terrain.slope.tif"), "{replayed}");
+    // Même nom au rejeu, recomposé d'après les communes rejouées (ids liés aux neufs).
+    assert_eq!(
+        *names.borrow(),
+        vec![
+            "Communes : statistiques du raster du résultat de l'étape 1 (étape 3)".to_string();
+            2
+        ]
+    );
     let _ = fs::remove_dir_all(dir);
 }
 
@@ -8137,5 +8235,228 @@ fn removing_the_last_line_is_not_detected_which_is_the_documented_limit() {
         verify_chain(&journal_file(&project)),
         ChainState::Intact { unchained_upto: 0 }
     );
+    let _ = fs::remove_dir_all(dir);
+}
+
+// ---- Bogue 12 : nom lisible des couches posées ----------------------------------------------
+
+type Seen = std::rc::Rc<std::cell::RefCell<Vec<(String, Value)>>>;
+
+/// QGIS de test du bogue 12 : un projet en mètres qui compte la couche de l'utilisateur
+/// « gares » et les couches posées (sous le nom que leur geste reçoit, sinon le radical). Une
+/// lecture de l'inventaire peut être annulée. Garde les ordres reçus, dans l'ordre.
+struct NamingQgis {
+    generation: u32,
+    seen: Seen,
+    /// Couches posées : (id, nom affiché).
+    created: std::cell::RefCell<Vec<(String, String)>>,
+    cancel_inventory: bool,
+}
+
+impl NamingQgis {
+    fn new(generation: u32) -> Self {
+        NamingQgis {
+            generation,
+            seen: Default::default(),
+            created: Default::default(),
+            cancel_inventory: false,
+        }
+    }
+}
+
+/// Inventaire d'un projet en Lambert-93 : « gares », puis les couches posées.
+fn naming_inventory_of(created: &[(String, String)]) -> Value {
+    let layer = |id: &str, name: &str| json!({"layer_id": id, "name": name, "crs": "EPSG:2154", "crs_unit": "m"});
+    let mut layers = vec![layer("gares", "gares")];
+    layers.extend(created.iter().map(|(id, name)| layer(id, name)));
+    json!({"layers": layers, "project_crs": "EPSG:2154", "project_crs_unit": "m", "extent": null})
+}
+
+impl Executor for NamingQgis {
+    fn execute(&self, id: &str, p: Value) -> Result<Value, RegistryError> {
+        self.seen.borrow_mut().push((id.to_string(), p.clone()));
+        if id == "project.inventory" {
+            if self.cancel_inventory {
+                return Err(RegistryError::Cancelled(id.to_string()));
+            }
+            return Ok(naming_inventory_of(&self.created.borrow()));
+        }
+        let file = p
+            .get("out")
+            .or_else(|| p.get("path"))
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_string();
+        let stem = Path::new(&file)
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let shown = p["layer_name"].as_str().unwrap_or(&stem).to_string();
+        let n = self.created.borrow().len() + 1;
+        let layer_id = format!("g{}_{n}", self.generation);
+        self.created.borrow_mut().push((layer_id.clone(), shown));
+        if id == "layer.open_vector" {
+            return Ok(json!({"layer_id": layer_id, "name": stem, "crs": "EPSG:2154"}));
+        }
+        fs::write(&file, "gpkg").unwrap();
+        Ok(json!({"layer_id": layer_id, "name": stem, "feature_count": 3, "crs": "EPSG:2154"}))
+    }
+}
+
+fn naming_select() -> Value {
+    json!({"layer_id": "gares", "field": "nom", "operator": "eq", "value": "U"})
+}
+
+#[test]
+fn a_layer_name_given_by_the_caller_is_refused_without_a_line() {
+    let (dir, project, _) = temp_project();
+    let registry = Registry::standard();
+    let qgis = NamingQgis::new(1);
+    let seen = qgis.seen.clone();
+    let mut s = Session::open(&registry, &project).unwrap().with_qgis(qgis);
+    let mut params = naming_select();
+    params["layer_name"] = json!("Mon nom");
+    let err = s.call("analysis.select_by_attribute", params).unwrap_err();
+    assert_eq!(err.code, "registry.invalid_params");
+    assert!(lines(&s).is_empty());
+    assert!(seen.borrow().is_empty());
+    // Sans lui, la sélection reçoit le nom du noyau.
+    s.call("analysis.select_by_attribute", naming_select())
+        .unwrap();
+    let named = seen.borrow().last().unwrap().1["layer_name"].clone();
+    assert_eq!(named, json!("gares : nom = U (étape 1)"));
+    drop(s);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_cancel_during_the_naming_read_stops_the_command_in_session_and_replay() {
+    let (dir, project, _) = temp_project();
+    let registry = Registry::standard();
+    let mut qgis = NamingQgis::new(1);
+    qgis.cancel_inventory = true;
+    let seen = qgis.seen.clone();
+    let mut s = Session::open(&registry, &project).unwrap().with_qgis(qgis);
+    let err = s
+        .call("analysis.select_by_attribute", naming_select())
+        .unwrap_err();
+    assert_eq!(err.code, "registry.cancelled");
+    assert!(
+        err.message.contains("analysis.select_by_attribute"),
+        "{}",
+        err.message
+    );
+    assert!(lines(&s).is_empty());
+    assert!(seen
+        .borrow()
+        .iter()
+        .all(|(id, _)| id == "project.inventory"));
+    drop(s);
+    // Rejeu : la même annulation arrête le rejeu à l'étape, sans lancer la sélection.
+    {
+        let mut s = Session::open(&registry, &project)
+            .unwrap()
+            .with_qgis(NamingQgis::new(1));
+        s.call("analysis.select_by_attribute", naming_select())
+            .unwrap();
+    }
+    let mut again = NamingQgis::new(2);
+    again.cancel_inventory = true;
+    let seen = again.seen.clone();
+    let err = Replay::load(&registry, &project)
+        .unwrap()
+        .run(
+            &Router::new(&registry).with_qgis(again),
+            &mut HashSet::new(),
+        )
+        .unwrap_err();
+    assert_eq!(
+        (err.code.as_str(), err.step),
+        ("registry.cancelled", Some(1))
+    );
+    assert!(seen
+        .borrow()
+        .iter()
+        .all(|(id, _)| id == "project.inventory"));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_journal_from_before_the_readable_names_replays_identically() {
+    // Un journal d'avant le bogue 12 : l'inventaire qui suit un tampon le voit sous son radical.
+    let (dir, project, _) = temp_project();
+    let registry = Registry::standard();
+    let buffer = json!({"step": 1, "id": "analysis.buffer",
+        "params": {"layer_id": "gares", "distance": {"value": 500, "unit": "m"},
+                   "out": "1-analysis.buffer.gpkg"},
+        "inputs": [], "layer_id": "old_1",
+        "result": {"layer_id": "old_1", "name": "1-analysis.buffer", "feature_count": 3,
+                   "crs": "EPSG:2154"}});
+    let created = [("old_1".to_string(), "1-analysis.buffer".to_string())];
+    let inventory = json!({"step": 2, "id": "project.inventory", "params": {}, "inputs": [],
+        "result": summarize(&naming_inventory_of(&created))});
+    hand_journal(&project, &[buffer, inventory]);
+    fs::write(dir.join("p.cassini/1-analysis.buffer.gpkg"), "gpkg").unwrap();
+    let qgis = NamingQgis::new(2);
+    let seen = qgis.seen.clone();
+    let report = Replay::load(&registry, &project)
+        .unwrap()
+        .run(&Router::new(&registry).with_qgis(qgis), &mut HashSet::new())
+        .unwrap();
+    assert_eq!(report, identical(2));
+    // Le tampon rejoué porte bien le nom lisible : seule la comparaison retombe sur le radical.
+    let buffered = seen
+        .borrow()
+        .iter()
+        .find(|(id, _)| id == "analysis.buffer")
+        .map(|(_, p)| p["layer_name"].clone());
+    assert_eq!(
+        buffered,
+        Some(json!("Zones à moins de 500 m de gares (étape 1)"))
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_core_geojson_opened_then_buffered_is_cited_as_the_result_of_its_step() {
+    let (dir, project, _) = temp_project();
+    let registry = vector_registry();
+    let qgis = NamingQgis::new(1);
+    let seen = qgis.seen.clone();
+    let mut s = Session::open(&registry, &project)
+        .unwrap()
+        .with_qgis(qgis)
+        .with_vector_opening(true);
+    s.call("test.write_points", json!({})).unwrap();
+    let opened = lines(&s)[1]["layer_id"].as_str().unwrap().to_string();
+    s.call(
+        "analysis.buffer",
+        json!({"layer_id": opened, "distance": {"value": 500, "unit": "m"}}),
+    )
+    .unwrap();
+    let named = |seen: &Seen| -> Vec<Value> {
+        seen.borrow()
+            .iter()
+            .filter(|(id, _)| id == "analysis.buffer")
+            .map(|(_, p)| p["layer_name"].clone())
+            .collect()
+    };
+    let expected = vec![json!(
+        "Zones à moins de 500 m du résultat de l'étape 1 (étape 3)"
+    )];
+    assert_eq!(named(&seen), expected);
+    drop(s);
+    let again = NamingQgis::new(2);
+    let replayed = again.seen.clone();
+    let report = Replay::load(&registry, &project)
+        .unwrap()
+        .run(
+            &Router::new(&registry).with_qgis(again),
+            &mut HashSet::new(),
+        )
+        .unwrap();
+    assert_eq!(report, identical(3));
+    assert_eq!(named(&replayed), expected);
     let _ = fs::remove_dir_all(dir);
 }

@@ -51,7 +51,9 @@ use crate::exec::{Executor, Router};
 use crate::geojson::VECTOR_EXTENSIONS;
 use crate::plan_completion::TRANSFORM_POINT;
 use crate::raster_path::RASTER_EXTENSIONS;
-use crate::registry::{Registry, RegistryError, INVENTORY, ORDERS_FIELD, PROTOCOL_VERSION};
+use crate::registry::{
+    Registry, RegistryError, INVENTORY, LAYER_NAME_FIELD, ORDERS_FIELD, PROTOCOL_VERSION,
+};
 use crate::style::spec::RESULT_RAMP_KIND;
 
 /// Nom du journal, dans le dossier de travail.
@@ -191,6 +193,9 @@ pub struct Session<'a> {
     /// Ligne du journal de la commande demandée par le dernier appel, après une éventuelle
     /// reprojection dictée avant elle (ticket 33).
     command_step: usize,
+    /// Inventaire déjà lu pour l'étape en cours (système de calcul, mise en forme) : le nom de la
+    /// couche posée le reprend au lieu de le relire (bogue 12). Vidé au début de chaque étape.
+    step_inventory: std::cell::RefCell<Option<Value>>,
 }
 
 impl<'a> Session<'a> {
@@ -237,6 +242,7 @@ impl<'a> Session<'a> {
             pending_orders: Vec::new(),
             plan_start: None,
             command_step: 0,
+            step_inventory: std::cell::RefCell::new(None),
         })
     }
 
@@ -517,6 +523,7 @@ impl<'a> Session<'a> {
                     ),
                 },
             })?;
+        *self.step_inventory.borrow_mut() = Some(inventory.clone());
         if let Some(code) = crate::work_crs::work_epsg(&inventory, layer_id)? {
             if let Value::Object(map) = params {
                 map.insert(name.to_string(), json!(code));
@@ -810,6 +817,7 @@ impl<'a> Session<'a> {
     ) -> Result<Value, ErrorReport> {
         // Seule l'étape qui vient de réussir peut laisser des ordres à dicter.
         self.pending_orders.clear();
+        self.step_inventory.borrow_mut().take();
         if self.mode == Mode::ReadOnly {
             return Err(JournalError::ReadOnly.into());
         }
@@ -857,6 +865,14 @@ impl<'a> Session<'a> {
             if let Some(name) = &spec.focus_param {
                 map.remove(name);
             }
+        }
+        // Le nom de la couche posée n'est jamais celui de l'appelant : le noyau le compose, hors
+        // du journal (bogue 12, AD-10). Donné, c'est un paramètre inconnu, refusé sans ligne.
+        if params.get(LAYER_NAME_FIELD).is_some() {
+            return Err(RegistryError::InvalidParams(format!(
+                "unknown field `{LAYER_NAME_FIELD}`: le nom de la couche est composé par le noyau"
+            ))
+            .into());
         }
         // Un carroyage MGRS : sa zone et ses carrés de 100 km sont ceux du noyau, d'après
         // l'emprise du projet lue auprès de QGIS, jamais ceux de l'appelant ; ils sont
@@ -911,13 +927,34 @@ impl<'a> Session<'a> {
         let mut legend = None;
         if let Some(name) = &spec.inventory_param {
             let inventory = read_inventory(&self.router)?;
+            *self.step_inventory.borrow_mut() = Some(inventory.clone());
             legend = Some(legend_of(&inventory));
             if let Value::Object(map) = &mut exec {
                 map.insert(name.clone(), inventory);
             }
         }
 
-        let outcome = self.router.call(id, exec);
+        // Le nom lisible de la couche que l'ordre pose, composé par le noyau : champ caché de
+        // l'ordre, jamais journalisé (bogue 12). Même composition au rejeu.
+        let mut layer_name = None;
+        if spec.runs_in == Some(crate::registry::RunsIn::Qgis) {
+            let journal = self.journal_path();
+            let (router, seen) = (&self.router, self.step_inventory.take());
+            // Une annulation pendant cette lecture arrête la commande, sans ligne au journal.
+            layer_name = layer_name_of(
+                self.registry,
+                id,
+                &logged,
+                step,
+                || journal_lines(&journal),
+                || match seen {
+                    Some(inventory) => Ok(Some(inventory)),
+                    None => naming_inventory(router, id),
+                },
+            )?;
+        }
+
+        let outcome = self.router.call_with_layer_name(id, exec, layer_name);
         // Un résultat de l'extension qui ne suit pas le schéma de sa commande n'est pas une
         // étape : rien n'est écrit, la numérotation ne bouge pas (AD-27).
         if let Err(e) = &outcome {
@@ -1062,6 +1099,146 @@ impl<'a> Session<'a> {
 /// Clé de l'empreinte de la ligne précédente, posée sur chaque ligne écrite.
 /// Clé, sous `replay`, de l'ordre de la légende vu par une commande qui lit l'inventaire.
 const LEGEND_KEY: &str = "legend";
+
+/// Lignes du journal, l'étape 1 en premier ; une ligne illisible y est `null`, pour que le rang
+/// reste celui de l'étape. Journal absent ou illisible : vide.
+fn journal_lines(path: &Path) -> Vec<Value> {
+    let text = fs::read(path)
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default();
+    content_lines(&text)
+        .map(|l| serde_json::from_str(l).unwrap_or(Value::Null))
+        .collect()
+}
+
+/// Étape du journal qui a produit chaque couche posée par Cassini, par id de couche : la ligne
+/// réussie d'une commande qui écrit une sortie, ou, pour une ouverture dictée d'un repère
+/// `out:k.n`, l'étape `k`. Une couche de l'utilisateur (`layer.add`, ouverture d'un fichier à
+/// lui) n'y est pas.
+fn produced_steps(registry: &Registry, lines: &[Value]) -> HashMap<String, usize> {
+    let mut produced = HashMap::new();
+    for (i, line) in lines.iter().enumerate() {
+        if line.get("error").is_some() || line.get("cancelled").is_some() {
+            continue;
+        }
+        let Some(layer_id) = line.get("layer_id").and_then(Value::as_str) else {
+            continue;
+        };
+        let id = line.get("id").and_then(Value::as_str).unwrap_or_default();
+        let Some(spec) = registry.spec(id).filter(|s| !s.output_none) else {
+            continue;
+        };
+        let step = if matches!(id, OPEN_RASTER | OPEN_VECTOR) {
+            let path = line.get("params").and_then(|p| p.get("path"));
+            match path
+                .and_then(Value::as_str)
+                .filter(|p| p.starts_with("out:"))
+            {
+                Some(path) => crate::layer_name::reference_step(path),
+                None => None,
+            }
+        } else if !spec.output_params.is_empty() {
+            Some(i + 1)
+        } else {
+            None
+        };
+        if let Some(step) = step {
+            produced.insert(layer_id.to_string(), step);
+        }
+    }
+    produced
+}
+
+/// Nom lisible de la couche que pose l'ordre `id` (paramètres journalisés `logged`) à l'étape
+/// `step` ; `None` s'il n'en pose pas. Pose une couche : une commande déléguée qui écrit une
+/// sortie et dont le résultat porte un `layer_id` (son geste ajoute la couche au projet, comme
+/// `analysis.buffer` ; pas `data.convert`, qui n'écrit qu'un fichier), ou une ouverture dictée
+/// d'un repère `out:k.n`, nommée d'après la ligne `k` du journal et son étape. `lines` rend les lignes du
+/// journal (l'étape 1 en premier) ; `inventory` lit l'inventaire du projet, hors du journal,
+/// appelé seulement si une couche de l'utilisateur est citée : une lecture ratée (`Ok(None)`)
+/// donne un nom sans nom de couche ; seule une annulation (`Err`) est rendue, pour arrêter la
+/// commande. Partagé par l'exécution et le rejeu.
+pub(super) fn layer_name_of(
+    registry: &Registry,
+    id: &str,
+    logged: &Value,
+    step: usize,
+    lines: impl FnOnce() -> Vec<Value>,
+    inventory: impl FnOnce() -> Result<Option<Value>, RegistryError>,
+) -> Result<Option<String>, RegistryError> {
+    Ok(match compose_inputs(registry, id, logged, step, lines) {
+        Some((id, params, step, mut names)) => {
+            if !crate::layer_name::user_layers(&params, &names).is_empty() {
+                if let Some(found) = inventory()? {
+                    names.layers = crate::layer_name::inventory_names(&found);
+                }
+            }
+            Some(crate::layer_name::compose(
+                registry, &id, &params, step, &names,
+            ))
+        }
+        None => None,
+    })
+}
+
+/// Lit l'inventaire pour nommer la couche que pose `id`, hors du journal : une annulation est
+/// celle de `id` ; toute autre erreur donne `Ok(None)` (un nom plus court).
+pub(super) fn naming_inventory(router: &Router, id: &str) -> Result<Option<Value>, RegistryError> {
+    match router.call(INVENTORY, json!({})) {
+        Ok(inventory) => Ok(Some(inventory)),
+        Err(RegistryError::Cancelled(_)) => Err(RegistryError::Cancelled(id.to_string())),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Commande, paramètres, étape et entrées connues du nom de la couche que pose l'ordre `id` ;
+/// `None` s'il n'en pose pas (voir `layer_name_of`).
+fn compose_inputs(
+    registry: &Registry,
+    id: &str,
+    logged: &Value,
+    step: usize,
+    lines: impl FnOnce() -> Vec<Value>,
+) -> Option<(String, Value, usize, crate::layer_name::InputNames)> {
+    use crate::layer_name::{reference_step, InputNames};
+    let spec = registry.spec(id)?;
+    let opens = matches!(id, OPEN_RASTER | OPEN_VECTOR);
+    let source = logged
+        .get("path")
+        .and_then(Value::as_str)
+        .filter(|p| p.starts_with("out:"))
+        .and_then(reference_step);
+    let lines = if opens {
+        // Une ouverture d'un fichier de l'utilisateur garde le nom de son fichier.
+        source?;
+        lines()
+    } else if spec.runs_in == Some(crate::registry::RunsIn::Qgis)
+        && !spec.output_params.is_empty()
+        && !spec.output_none
+        && spec
+            .output_schema
+            .get("properties")
+            .is_some_and(|p| p.get("layer_id").is_some())
+    {
+        lines()
+    } else {
+        return None;
+    };
+    let (id, params, step) = match source.filter(|_| opens) {
+        Some(k) => {
+            let line = lines.get(k - 1)?;
+            let params = line.get("params").cloned().unwrap_or(Value::Null);
+            (line.get("id")?.as_str()?.to_string(), params, k)
+        }
+        None => (id.to_string(), logged.clone(), step),
+    };
+    let before = &lines[..lines.len().min(step.saturating_sub(1))];
+    let names = InputNames {
+        layers: HashMap::new(),
+        produced: produced_steps(registry, before),
+    };
+    Some((id, params, step, names))
+}
 
 /// Ids des couches de l'inventaire, dans l'ordre de la légende (de haut en bas).
 fn legend_of(inventory: &Value) -> Value {

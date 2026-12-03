@@ -6,7 +6,7 @@
 
 use serde_json::Value;
 
-use crate::registry::{Registry, RegistryError, RunsIn};
+use crate::registry::{Registry, RegistryError, RunsIn, LAYER_NAME_FIELD};
 
 /// Quelqu'un qui sait exécuter une commande dont les paramètres sont déjà valides.
 pub trait Executor {
@@ -63,13 +63,33 @@ impl<'a> Router<'a> {
     }
 
     pub fn call(&self, id: &str, params: Value) -> Result<Value, RegistryError> {
+        self.call_with_layer_name(id, params, None)
+    }
+
+    /// Comme `call`, en donnant à l'exécutant QGIS seul le nom lisible de la couche que l'ordre
+    /// pose (`crate::layer_name`, bogue 12), sous le champ caché [`LAYER_NAME_FIELD`], ajouté
+    /// après la validation. Réservé à la session et au rejeu : `call` valide strictement, et un
+    /// `layer_name` donné par l'appelant y est un paramètre inconnu.
+    pub fn call_with_layer_name(
+        &self,
+        id: &str,
+        params: Value,
+        layer_name: Option<String>,
+    ) -> Result<Value, RegistryError> {
         let spec = self
             .registry
             .spec(id)
             .ok_or_else(|| RegistryError::UnknownCommand(id.to_string()))?;
         self.registry.validate_params(id, &params)?;
         match spec.runs_in {
-            Some(RunsIn::Qgis) => self.qgis.execute(id, params),
+            Some(RunsIn::Qgis) => {
+                let mut params = params;
+                let name = layer_name.filter(|n| !n.trim().is_empty());
+                if let (Some(name), Value::Object(map)) = (name, &mut params) {
+                    map.insert(LAYER_NAME_FIELD.to_string(), Value::String(name));
+                }
+                self.qgis.execute(id, params)
+            }
             _ => self.core.execute(id, params),
         }
     }
@@ -174,6 +194,57 @@ mod tests {
         let out = router.call("test.remote", json!({"path": "a"})).unwrap();
         assert_eq!(out, json!({"ok": true, "by": "qgis"}));
         assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    /// Garde les paramètres reçus par l'exécutant QGIS.
+    struct Recording(Arc<std::sync::Mutex<Vec<Value>>>);
+    impl Executor for Recording {
+        fn execute(&self, _id: &str, p: Value) -> Result<Value, RegistryError> {
+            self.0.lock().unwrap().push(p);
+            Ok(json!({"ok": true}))
+        }
+    }
+
+    #[test]
+    fn the_hidden_layer_name_reaches_only_the_qgis_executor() {
+        let r = registry();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let router = Router::new(&r).with_qgis(Recording(seen.clone()));
+        // Donné par l'appelant, c'est un paramètre inconnu, refusé comme tout autre.
+        for id in ["test.remote", "test.local"] {
+            let err = router
+                .call(id, json!({"path": "a", LAYER_NAME_FIELD: "x"}))
+                .unwrap_err();
+            assert_eq!(err.code(), "registry.invalid_params", "{id}");
+        }
+        assert!(seen.lock().unwrap().is_empty());
+        // Donné par le noyau : ajouté après la validation, pour l'exécutant QGIS seul.
+        let name = |n: &str| Some(n.to_string());
+        router
+            .call_with_layer_name("test.remote", json!({"path": "a"}), name("Pente (étape 2)"))
+            .unwrap();
+        // Vide ou absent : rien n'est ajouté.
+        router
+            .call_with_layer_name("test.remote", json!({"path": "a"}), name(" "))
+            .unwrap();
+        router
+            .call_with_layer_name("test.remote", json!({"path": "a"}), None)
+            .unwrap();
+        assert_eq!(
+            *seen.lock().unwrap(),
+            vec![
+                json!({"path": "a", LAYER_NAME_FIELD: "Pente (étape 2)"}),
+                json!({"path": "a"}),
+                json!({"path": "a"}),
+            ]
+        );
+        // Une commande du noyau ne le voit jamais (son schéma fermé le refuserait).
+        assert_eq!(
+            router
+                .call_with_layer_name("test.local", json!({"path": "a"}), name("x"))
+                .unwrap(),
+            json!({"ok": true})
+        );
     }
 
     #[test]
