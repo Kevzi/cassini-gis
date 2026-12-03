@@ -138,6 +138,15 @@ commande) :
 4. Un Shapefile sans `.prj` donne `layer.unknown_crs` : relancez avec le champ `crs`
    (ex. `EPSG:2154`). Le SCR est donné à la couche en mémoire, le fichier reste
    intact. Un `crs` qui contredit celui du fichier donne `layer.crs_conflict`.
+5. Une couche de polygones (bogue 3 du backlog) se pose juste au-dessus de la première
+   couche cochée qui n'est ni de points, ni de lignes, ni un tableau sans géométrie (un
+   raster, une autre surface, un maillage…), dans son groupe, et non en tête ; une surface
+   déjà posée au-dessus de points ou de lignes est passée (bogue 7). Sans style propre au
+   fichier, son remplissage est transparent (même teinte à 25 %) avec un contour opaque, et
+   la carte se voit au travers. La même règle range une sortie de polygones d'une analyse et
+   un GeoJSON écrit par le noyau (`layer.open_vector`). Sondes automatiques :
+   `python-qgis-ltr.bat qgis-plugin/tests/probe_layer_add_surface.py`, et le contrôle
+   « bogue 7 » de `probe_pdf_charge.py`.
 
 Recette manuelle du CSV et du GeoParquet [9.6] (jeu `../donnees-test-cassini/`) :
 
@@ -455,14 +464,18 @@ Recette manuelle de `layout.export_atlas` [ticket 15] (trois zones, ou toute cou
    le noyau, le panneau ne l'affiche pas.
 2. Avec une couche de trois entités : un seul PDF de trois pages apparaît dans le dossier de travail, une page par
    entité, centrée sur elle, avec le titre (suivi de la valeur de `label_field` : « Atlas des zones — Bravo »),
-   la légende, la barre d'échelle, la flèche du nord et la ligne « Sources ».
+   la légende, la barre d'échelle, la flèche du nord et la ligne « Sources ». L'entité est entourée de son terrain
+   (20 % de son étendue de chaque côté) ; une petite entité (parcelle, bâti) est montrée au moins à 1:5 000 ; la
+   barre d'échelle est recalculée à chaque page, en mètres, entière sous la carte (« 0 100 200 m » à 1:5 000).
 3. Ajoutez une couche XYZ (fond OpenStreetMap) et laissez-la cochée : l'atlas et `layout.export_pdf` ne la
    dessinent pas, la nomment dans leur résumé (« couches distantes écartées : … ») et n'ouvrent aucune connexion
    réseau. Si toutes les couches cochées sont distantes : `layout.empty`, aucun fichier.
 4. Une couche de couverture sans entité : `layer.empty`. Un champ absent de la couche : `analysis.unknown_field`.
    Dans tous les cas, le projet ne garde aucune mise en page (celle de l'atlas n'y est que le temps du calcul).
 5. Sonde sous QGIS 3.44 : `"C:\Program Files\QGIS 3.44.15\bin\python-qgis-ltr.bat"
-   qgis-plugin/tests/probe_atlas.py` doit finir par `RÉSULTAT : OK`.
+   qgis-plugin/tests/probe_atlas.py` doit finir par `RÉSULTAT : OK` ; de même `probe_atlas_framing.py` (cadrage
+   et barre d'échelle page par page sur un fond d'image, puis un PDF de quatre pages dont le chemin est imprimé,
+   à regarder).
 
 Recette manuelle de `layout.export_pdf` [ticket 12] (jeu `../donnees-test-cassini/`) :
 
@@ -487,13 +500,17 @@ Recette manuelle de `layout.export_pdf` [ticket 12] (jeu `../donnees-test-cassin
 5. Cadre vide : déplacez la carte de QGIS loin de toute donnée, puis lancez avec `scale`
    25000 : `layout.empty` (« déplacez la vue de QGIS sur les données »), aucun fichier.
 6. Format, orientation et carroyage [epic 11, entrée 11] : `page_size` vaut `a4` (défaut),
-   `a3`, `a2`, `a1` ou `a0`, `orientation` vaut `landscape` (défaut) ou `portrait` ; les
-   éléments gardent leur place en proportion de la page. `grid` pose une grille sur la
+   `a3`, `a2`, `a1` ou `a0`, `orientation` vaut `landscape` (défaut) ou `portrait`. Le
+   paysage garde sa mise en page, en proportion de la page ; le portrait a la sienne : la carte sur toute la largeur
+   (190 × 190 mm en A4), la barre d'échelle et la légende sous la carte, côte à côte, les
+   sources en bas (sonde `tests/probe_layout_portrait.py`). `grid` pose une grille sur la
    carte, à saisir en JSON : `{"kind": "projected", "epsg": 32631, "interval": {"value": 1,
    "unit": "km"}}` trace un carroyage UTM 31 N au kilomètre (étiquettes en décimal),
    `{"kind": "degrees", "interval": {"value": 0.01, "unit": "deg"}}` un
    graticule WGS84 de 0,01° (`gon` accepté, 1 gon = 0,9°). Les étiquettes sont en décimal,
-   à gauche et en bas de la carte. Un `epsg` inconnu de QGIS donne `data.unknown_crs`, un
+   à gauche et en bas de la carte. Un pas trop fin pour la carte (1 km sur 60 km en A4) garde
+   toutes ses lignes, en trait gris fin, mais seule une ligne sur N (2, 5, 10…) porte sa
+   coordonnée, et le résultat porte un avertissement (`warnings`) qui le dit. Un `epsg` inconnu de QGIS donne `data.unknown_crs`, un
    système géographique en `projected` ou plus de 200 lignes par axe sur la carte
    `layout.bad_params`, sans fichier. Sans ces paramètres, le PDF reste une A4 paysage sans
    grille, et un journal d'avant rejoue à l'identique.

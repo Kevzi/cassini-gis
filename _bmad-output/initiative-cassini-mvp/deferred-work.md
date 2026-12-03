@@ -1468,3 +1468,28 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `.github/workflows/recette.yml`
   summary: Un test de `cli/tests/end_to_end.rs`, `agent_models_lists_two_models_and_an_unknown_choice_is_refused`, a échoué une fois en CI (« serve a échoué », commit `87cb463`) sans échouer sur le même code juste après (`1b81726`, `1d45416`) ni en 120 exécutions locales.
   evidence: Instable, cause inconnue. Le message d'assertion montre maintenant le code de sortie et la sortie d'erreur de `serve` (commit `1d45416`) : si cela revient, la cause sera dans le journal de la recette. Même jour : l'étape « Dépendances système de Tauri v2 » du job Rust est restée bloquée 45 minutes avant d'être relancée à la main.
+
+## Deferred from: bogue 2 du backlog (carroyage lisible, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-le-carroyage-du-pdf-est-illisible-quand-son-pas-est-trop-fin-plan.md`
+  summary: Un journal écrit avant le correctif du carroyage serré (export dont la grille a moins d'environ 5 mm d'écart sur la page, ou des étiquettes trop serrées) diverge au rejeu (`replay.diverged`), car le geste rend désormais un avertissement dans `warnings` ; la doc du champ `warnings` de `LayoutExportPdfOutput` ne cite encore que l'entrée 7.9.
+  evidence: (high, non corrigé) Ajouter `warnings` à `LATE_FIELDS` ne convient pas : le champ est omis quand il est vide, donc « absent » veut d'ordinaire dire « aucun avertissement » ; un avertissement nouveau au rejeu passerait inaperçu, et une ligne qui portait déjà un avertissement 7.9 divergerait quand même. À trancher par le propriétaire : accepter la divergence des journaux d'avant (produit non publié), ou une règle de rejeu propre aux avertissements (par exemple ne pas comparer `warnings`), relue en `thorough`.
+
+## Deferred from: bogue 3 du backlog (couche de polygones ajoutée, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-une-couche-ajoutee-se-pose-au-dessus-de-tout-et-masque-la-carte-plan.md`
+  summary: Un raster ouvert par `layer.add` (`raster`) se pose toujours en tête de l'arbre et cache les couches vecteur déjà au projet sur la carte et le PDF qui suivent.
+  evidence: Hors du bogue 3, qui ne vise que les polygones ; le rang d'un raster ajouté (sous tous les vecteurs, au-dessus des autres rasters ?) et son rendu (opacité) demandent une décision du propriétaire, un MNT étant souvent ouvert pour être vu en fond.
+
+## Deferred from: bogue 5 du backlog (PDF en portrait, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-en-a4-portrait-la-carte-n-occupe-qu-une-petite-part-de-la-page-plan.md`
+  summary: Un journal écrit avant le gabarit portrait, pour un export en `orientation: portrait` avec un carroyage serré, peut diverger au rejeu (`replay.diverged`) : la carte a changé de taille (190 × 190 mm au lieu de 141 × 226 mm en A4), donc `grid_readability` peut garder un autre pas d'étiquettes et `warnings` changer.
+  evidence: Les clés du résultat ne changent pas ; seul `warnings` peut différer, comme au bogue 2 (même décision à prendre par le propriétaire). Le paysage n'est pas touché (rendus PNG A4 et A3 identiques à l'octet près à ceux d'avant).
+
+## Deferred from: bogue 10 du backlog (détails de la légende du PDF, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-la-legende-du-pdf-garde-des-details-illisibles-plan.md`
+  summary: Sur une page d'atlas, une couche repliée sur une seule classe sort de la légende quand cette classe est absente de la page, même si d'autres classes de la couche y sont dessinées ; une image RVB (repliée sur son seul nom, sans nœud) n'y figure jamais.
+  evidence: Le filtre de la légende sur la carte, remis pour l'atlas, travaille sur les nœuds gardés par le repli (un seul par couche, choisi sur l'emprise de départ). Un choix de nœud par page demanderait une légende recalculée à chaque page, que l'algorithme d'atlas de QGIS (qui copie la mise en page) ne permet pas depuis l'extension ; à trancher avec le propriétaire (atlas non replié, nœud d'image dédié).
+

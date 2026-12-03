@@ -20,10 +20,14 @@ touche le cadre, non plus (`layout.empty`). Le résultat ne porte les clés `sca
 que si l'échelle a été demandée ; sans `scale`, cadrage et résultat sont ceux d'avant.
 
 Format, orientation et carroyage (epic 11, entrée 11). `page_size` (`a4` par défaut, `a3`,
-`a2`, `a1`, `a0`) et `orientation` (`landscape` par défaut, `portrait`) donnent la page ; les
-positions des éléments, pensées pour 297 × 210 mm, sont rapportées à la page en proportion
-(abscisses et largeurs × largeur / 297, ordonnées et hauteurs × hauteur / 210, polices par le
-plus petit des deux facteurs) : une A4 paysage garde les positions d'avant. `grid` pose une
+`a2`, `a1`, `a0`) et `orientation` (`landscape` par défaut, `portrait`) donnent la page. Chaque
+orientation a son gabarit (`LAYOUT_TEMPLATES`, `page_frames`) : le paysage, écrit pour
+297 × 210 mm, garde les positions d'avant ; le portrait (bogue 5, 2026-12-03), écrit pour
+210 × 297 mm, pose la carte sur toute la largeur utile (190 × 190 mm), la barre d'échelle sous
+la carte à gauche, la légende sous la carte à droite de la barre, les sources et le pied de page
+en bas. Les places sont rapportées à la page en proportion (abscisses et largeurs × largeur /
+base, ordonnées et hauteurs × hauteur / base, polices par le plus petit des deux facteurs) : une
+A4, paysage ou portrait, a les facteurs 1. `grid` pose une
 grille sur la carte : `{"kind": "degrees", "interval": Angle}` (graticule en EPSG:4326,
 intervalle en degrés, grades × 0,9) ou `{"kind": "projected", "epsg": n, "interval":
 Distance}` (quadrillage en EPSG:n, intervalle en mètres, km × 1 000), étiquettes en décimal,
@@ -33,15 +37,25 @@ cadre qu'on ne sait pas ramener dans le système de la grille rendent `layout.ba
 tous avant l'export, sans fichier. Sans ces trois paramètres, le fond est appelé avec les
 arguments d'avant ; le résultat ne change jamais.
 
-Lisibilité (2026-11-07). La grille est portée par une seconde carte, sans fond ni couche, posée
-sur la première : une couche en mode de fusion fait rastériser la carte, et QGIS couperait les
-étiquettes qui dépassent du cadre. Étiquettes à gauche (Y seuls) et en bas (X seuls). La flèche du
-nord est dans le coin haut droit de la carte ; la légende tient la colonne de droite, en une, deux
-ou trois colonnes, puis en plus petit, puis chaque couche repliée sur son nom (`fit_legend`) :
-elle ne déborde jamais de la page. Elle ne montre que ce que la carte dessine : les couches que
-l'échelle masque en sont absentes, et le filtre de QGIS sur le contenu de la carte ôte les classes
-absentes du cadre (2026-11-08). Textes en `MAP_FONT` (Helvetica) quand elle est installée, sinon
-dans la police par défaut de QGIS.
+Lisibilité (2026-11-07). La grille est portée par une seconde carte, sans fond ni couche, posée sur
+la première : une couche en mode de fusion fait rastériser la carte, et QGIS couperait les
+étiquettes qui dépassent du cadre. Étiquettes à gauche (Y seuls) et en bas (X seuls). Un pas trop
+fin pour la page (2026-12-03, `grid_readability`) est gardé, toutes ses lignes aussi, mais seule
+une ligne sur N (1, 2, 5, 10…) porte sa coordonnée, par une seconde grille sans trait au pas × N,
+pour que deux étiquettes ne se touchent pas ; sous 5 mm d'écart, le trait passe en gris fin ;
+`warnings` dit ce qui a été adapté. Un pas raisonnable donne la grille d'avant. La flèche du
+nord est dans le coin haut droit de la carte ; la légende tient la colonne de droite (en portrait, la
+place sous la carte, à droite de la barre d'échelle), en une, deux ou trois colonnes, puis en plus
+petit, puis chaque couche repliée sur une ligne, un symbole présent
+dans le cadre suivi de son nom (`fit_legend`, 2026-12-03) : elle ne déborde jamais de la page. Elle
+ne montre que ce que la carte dessine : les couches que l'échelle masque en sont absentes, et le
+filtre de QGIS sur le contenu de la carte ôte les classes absentes du cadre (2026-11-08). Un tableau
+sans géométrie (un CSV ouvert par `table`) n'y figure pas, même s'il reste dans les sources ; une
+couche encore nommée par le nom de fichier d'une sortie de Cassini (« 100-analysis.dissolve ») y est
+nommée « Résultat de l'étape 100 », sur son nœud de légende seul (2026-12-03). Textes en `MAP_FONT`
+(Helvetica) quand elle est installée, sinon dans la police par défaut de QGIS. Dans un atlas
+(`mount_atlas`, 2026-12-03), chaque page situe l'entité dans son terrain : 20 % de son étendue de
+marge de chaque côté, échelle plancher 1:5 000, barre d'échelle recalculée à chaque page, en mètres.
 
 Carroyage MGRS, en-tête, pied de page, sources détaillées (epic 10, entrée 31, changement de cap
 du 2026-11-10). `grid` `{"kind": "mgrs", "interval": Distance, "epsg": n, "squares": [...]}` :
@@ -105,7 +119,7 @@ MAX_SCALE = 100000000
 # majuscules (« A4 »).
 PAGE_SIZES = {"a4": (297.0, 210.0), "a3": (420.0, 297.0), "a2": (594.0, 420.0), "a1": (841.0, 594.0), "a0": (1189.0, 841.0)}
 ORIENTATIONS = ("landscape", "portrait")
-BASE_PAGE = (297.0, 210.0)  # page pour laquelle les positions des éléments sont écrites
+BASE_PAGE = (297.0, 210.0)  # page pour laquelle les positions du gabarit paysage sont écrites
 MAX_GRID_LINES = 200  # lignes de grille par axe, au plus (AD-8)
 MAX_MARGIN_TEXT = 120  # longueur d'un en-tête ou d'un pied de page, la même que le noyau
 MGRS_INTERVALS = (1000.0, 10000.0, 100000.0)  # intervalles d'un carroyage MGRS, en mètres
@@ -122,6 +136,60 @@ class GridError(Exception):
     géographique pour un quadrillage, cadre hors du système) : aucun export n'a eu lieu."""
 
 
+# Ligne des sources (bogue 9 du backlog) : tailles de police essayées, en points sur la page de
+# base, de la taille d'origine jusqu'à `MIN_SOURCES_POINTS` ; si même là elle déborde de son cadre,
+# elle est abrégée (« … et N autres »). La liste complète reste dans le résultat (`sources`).
+MIN_SOURCES_POINTS = 6
+SOURCES_PREFIX = "Sources : "
+SOURCES_MORE = " … et %d autres"
+SOURCES_ONE_MORE = " … et 1 autre"
+SOURCES_NONE = "%d (liste trop longue pour la page)"
+
+
+def split_sources(text):
+    """Entrées de la ligne des sources (`describe_sources`) : la liste coupée aux virgules hors
+    des parenthèses (« mnt.tif (5 m, fichier du …) » reste entière). Rend None si le texte n'a pas
+    la forme « Sources : a, b, … »."""
+    if not text.startswith(SOURCES_PREFIX):
+        return None
+    body, entries, depth, start = text[len(SOURCES_PREFIX):], [], 0, 0
+    for i, char in enumerate(body):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and body.startswith(", ", i):
+            entries.append(body[start:i])
+            start = i + 2
+    entries.append(body[start:])
+    return entries
+
+
+def abridged_sources(entries, kept):
+    """Ligne des sources réduite à ses `kept` premières entrées, suivie de « … et N autres » ;
+    sans aucune entrée gardée, le seul nombre des sources."""
+    rest = len(entries) - kept
+    if kept == 0:
+        return SOURCES_PREFIX + SOURCES_NONE % rest
+    text = SOURCES_PREFIX + ", ".join(entries[:kept])
+    if rest == 1:
+        return text + SOURCES_ONE_MORE
+    return text + (SOURCES_MORE % rest if rest > 0 else "")
+
+
+def longest_fitting(count, fits):
+    """Plus grand `k` de 0 à `count` tel que `fits(k)`, `fits` étant décroissant (vrai jusqu'à un
+    rang, faux au-delà) ; 0 si même `fits(1)` est faux."""
+    low, high = 0, count
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(middle):
+            low = middle
+        else:
+            high = middle - 1
+    return low
+
+
 def page_dimensions(page):
     """(largeur, hauteur) en mm d'une page (`size`, `orientation`) ; None : A4 paysage."""
     if page is None:
@@ -129,6 +197,63 @@ def page_dimensions(page):
     size, orientation = page
     w, h = PAGE_SIZES[size]
     return (w, h) if orientation == "landscape" else (h, w)
+
+
+# Bas de la colonne de la légende en paysage, en mm sur la page de base : les sources sont en
+# dessous.
+LEGEND_BOTTOM = 195
+# Gabarits de la mise en page, un par orientation (bogue 5 du backlog, 2026-12-03) : `base` est la
+# page (largeur, hauteur) en mm pour laquelle les places sont écrites, chaque place un rectangle
+# (x, y, largeur, hauteur) en mm. `sources_footer` : la ligne des sources quand un pied de page
+# est posé. Le paysage garde les places d'avant ; le portrait a les siennes, écrites pour
+# 210 × 297 mm : carte sur toute la largeur utile, barre d'échelle sous la carte à gauche, légende
+# sous la carte à droite de la barre, sources et pied de page en bas.
+LAYOUT_TEMPLATES = {
+    "landscape": {
+        "base": BASE_PAGE,
+        "title": (10.0, 6.0, 277.0, 14.0),
+        "header": (10.0, 0.8, 277.0, 4.8),
+        "footer": (10.0, 205.0, 277.0, 4.6),
+        "map": (10.0, 22.0, 200.0, 160.0),
+        "legend": (215.0, 22.0, 72.0, LEGEND_BOTTOM - 22.0),
+        "scalebar": (10.0, 185.0, 80.0, 12.0),
+        "arrow": (193.0, 24.0, 15.0, 15.0),
+        "squares": (142.0, 167.0, 66.0, 14.0),
+        "sources": (10.0, 198.0, 277.0, 10.0),
+        "sources_footer": (10.0, 197.0, 277.0, 7.6),
+    },
+    "portrait": {
+        "base": (210.0, 297.0),
+        "title": (10.0, 6.0, 190.0, 14.0),
+        "header": (10.0, 0.8, 190.0, 4.8),
+        "footer": (10.0, 292.0, 190.0, 4.6),
+        "map": (10.0, 22.0, 190.0, 190.0),
+        "legend": (95.0, 215.0, 105.0, 64.0),
+        "scalebar": (10.0, 215.0, 80.0, 12.0),
+        "arrow": (183.0, 24.0, 15.0, 15.0),
+        "squares": (132.0, 197.0, 66.0, 14.0),
+        "sources": (10.0, 282.0, 190.0, 13.0),
+        "sources_footer": (10.0, 281.0, 190.0, 10.6),
+    },
+}
+
+
+def page_frames(page):
+    """Places des éléments sur la page (`size`, `orientation`) ; None : A4 paysage. Rend un
+    dictionnaire : pour chaque élément du gabarit de l'orientation, son rectangle (x, y, largeur,
+    hauteur) en mm rapporté à la page (abscisses et largeurs × largeur / base, ordonnées et
+    hauteurs × hauteur / base) ; `font` : le facteur des polices, le plus petit des deux."""
+    width, height = page_dimensions(page)
+    template = LAYOUT_TEMPLATES["landscape" if page is None else page[1]]
+    base_width, base_height = template["base"]
+    fx, fy = width / base_width, height / base_height
+    frames = {}
+    for key, rect in template.items():
+        if key != "base":
+            x, y, w, h = rect
+            frames[key] = (x * fx, y * fy, w * fx, h * fy)
+    frames["font"] = min(fx, fy)
+    return frames
 
 
 def check_grid_density(frame, interval):
@@ -143,6 +268,67 @@ def check_grid_density(frame, interval):
                 "Carroyage trop serré : plus de %d lignes par axe sur la carte ; choisissez un intervalle plus grand."
                 % MAX_GRID_LINES
             )
+
+
+# Lisibilité d'un carroyage serré (bogue 2 du backlog, 2026-12-03). Le pas demandé est toujours
+# gardé ; sous `LIGHT_GRID_SPACING_MM` d'écart entre deux lignes sur la page, le trait passe en
+# gris fin pour ne pas masquer la carte.
+LIGHT_GRID_SPACING_MM = 5.0
+LIGHT_GRID_WIDTH_MM = 0.1
+LIGHT_GRID_COLOR = (90, 90, 90, 170)  # rouge, vert, bleu, opacité
+# Largeur d'un chiffre en fraction de la taille de police (Helvetica et Arial : 0,556 em), et
+# place laissée entre deux étiquettes voisines, en mm.
+DIGIT_EM = 0.556
+LABEL_GAP_MM = 1.5
+POINT_MM = 25.4 / 72.0
+GRID_WARNING = (
+    "Carroyage serré pour cette carte (une ligne tous les %s mm sur la page) : le pas demandé est "
+    "gardé, mais %s."
+)
+
+
+def _label_steps():
+    """1, 2, 5, 10, 20, 50, 100… : une ligne étiquetée sur autant, pour des valeurs rondes."""
+    magnitude = 1
+    while True:
+        for factor in (1, 2, 5):
+            yield factor * magnitude
+        magnitude *= 10
+
+
+def grid_readability(frame, interval, map_size, font_points, decimals):
+    """Rend `(label_step, light, spacing_mm)` pour une grille au pas `interval` sur le cadre
+    `frame` (xmin, ymin, xmax, ymax, dans le système de la grille), dessinée dans une carte de
+    `map_size` (largeur, hauteur) mm et étiquetée en `font_points` points avec `decimals`
+    décimales. `spacing_mm` : écart entre deux lignes sur la page, le plus petit des deux axes ;
+    `label_step` : seule une ligne sur `label_step` porte sa coordonnée, le premier de 1, 2, 5,
+    10, 20… qui écarte assez deux étiquettes voisines pour qu'elles ne se touchent pas — en bas,
+    les X côte à côte (leur largeur) ; à gauche, les Y l'une sous l'autre (leur hauteur) ;
+    `light` : trait allégé. Les lignes restent toutes au pas demandé."""
+    width, height = frame[2] - frame[0], frame[3] - frame[1]
+    spacing_x = interval / width * map_size[0] if width > 0 else math.inf
+    spacing_y = interval / height * map_size[1] if height > 0 else math.inf
+    # Étiquette X la plus large : une abscisse des bords du cadre, écrite avec `decimals` décimales.
+    chars = max(len("%.*f" % (decimals, v)) for v in (frame[0], frame[2]))
+    text = font_points * POINT_MM
+    need_x = chars * DIGIT_EM * text + LABEL_GAP_MM
+    need_y = text + LABEL_GAP_MM
+    step = next(s for s in _label_steps() if s * spacing_x >= need_x and s * spacing_y >= need_y)
+    spacing = min(spacing_x, spacing_y)
+    return step, spacing < LIGHT_GRID_SPACING_MM, spacing
+
+
+def grid_warning(label_step, light, spacing_mm):
+    """Avertissement du résultat quand la grille a été adaptée ; None si elle ne l'a pas été."""
+    changes = []
+    if label_step > 1:
+        changes.append("seule une ligne sur %d porte sa coordonnée" % label_step)
+    if light:
+        changes.append("le trait est allégé")
+    if not changes:
+        return None
+    spacing = ("%.1f" % spacing_mm).replace(".", ",")
+    return GRID_WARNING % (spacing, " et ".join(changes))
 
 
 # Police des textes de la carte, si elle est installée ; sinon celle de QGIS par défaut. Aucune
@@ -168,7 +354,7 @@ def with_family(text_format, family):
 
 # Essais de `fit_legend`, dans l'ordre : (réduction des textes, colonnes, couches repliées).
 # D'abord la légende entière, en une, deux puis trois colonnes, de plus en plus petite ; si rien
-# ne tient, chaque couche est repliée sur son seul nom, puis rapetissée encore.
+# ne tient, chaque couche est repliée sur une ligne (un symbole et son nom), puis rapetissée encore.
 LEGEND_STEPS = tuple(
     [(shrink, columns, False) for shrink in (1.0, 0.85, 0.7) for columns in (1, 2, 3)]
     + [(shrink, columns, True) for shrink in (1.0, 0.85, 0.7, 0.55, 0.4) for columns in (1, 2, 3)]
@@ -213,20 +399,64 @@ def legend_content_size(layout, legend):
     return size.width(), size.height()
 
 
+def is_color_image(layer):
+    """Vrai pour un raster dessiné en couleurs par ses bandes (RVB)."""
+    from qgis.core import QgsRasterLayer
+
+    return isinstance(layer, QgsRasterLayer) and layer.renderer() is not None and (
+        layer.renderer().type() == "multibandcolor"
+    )
+
+
 def collapse_legend(legend):
-    """Chaque couche de la légende réduite à son seul nom.
+    """Chaque couche de la légende réduite à une ligne : un symbole suivi du nom de la couche.
 
-    Un ordre de nœuds vide ne montre que le titre de la couche ; le filtre sur la carte, qui
-    ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà hors de la
-    légende). Un titre caché (l'ombrage, voir `apply_legend_labels`) redevient visible."""
-    from qgis.core import QgsLegendRenderer, QgsLegendStyle, QgsMapLayerLegendUtils
+    Le symbole gardé est le premier nœud que le filtre sur la carte a laissé (une classe présente dans
+    le cadre) et qui n'est pas un simple libellé (l'intitulé de bande d'un raster) ; à défaut, le
+    premier nœud d'origine qui n'en est pas un. Il est libellé du nom de la couche et le titre est
+    caché, comme pour une couche stylée en une ligne (`apply_legend_labels`, relevé sous QGIS 3.44).
+    Seul un symbole (`QgsSymbolLegendNode`, `QgsRasterSymbolLegendNode`) écrit son libellé :
+    derrière une rampe de couleurs (qui n'écrit que ses bornes) ou une image, la couche garde son
+    titre visible. Une couche sans aucun symbole, ou une image en couleurs (RVB, dont le premier
+    nœud n'est que la bande rouge : bogue 10), garde son seul titre, visible. Le filtre sur la
+    carte, qui ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà
+    hors de la légende) : à appeler après `settle_legend_filter`, qui a calculé les nœuds gardés."""
+    from qgis.core import (
+        QgsLegendRenderer,
+        QgsLegendStyle,
+        QgsMapLayerLegendUtils,
+        QgsRasterSymbolLegendNode,
+        QgsSimpleLegendNode,
+        QgsSymbolLegendNode,
+    )
 
-    legend.setLegendFilterByMapEnabled(False)
     model = legend.model()
+    chosen = []
     for node in model.rootGroup().findLayers():
-        QgsMapLayerLegendUtils.setLegendNodeOrder(node, [])
-        if QgsLegendRenderer.nodeLegendStyle(node, model) == QgsLegendStyle.Style.Hidden:
-            QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Subgroup)
+        if is_color_image(node.layer()):
+            # Image en couleurs : son premier nœud n'est que sa bande rouge, un carré trompeur ;
+            # elle se dit par son seul nom (bogue 10 du backlog).
+            chosen.append((node, None, False))
+            continue
+        original = list(model.layerOriginalLegendNodes(node))
+        kept = [n for n in model.layerLegendNodes(node) if not isinstance(n, QgsSimpleLegendNode)]
+        index = next((i for i, n in enumerate(original) if any(n is k for k in kept)), None)
+        if index is None:
+            index = next((i for i, n in enumerate(original) if not isinstance(n, QgsSimpleLegendNode)), None)
+        labelled = index is not None and isinstance(
+            original[index], (QgsSymbolLegendNode, QgsRasterSymbolLegendNode)
+        )
+        chosen.append((node, index, labelled))
+    legend.setLegendFilterByMapEnabled(False)
+    for node, index, labelled in chosen:
+        QgsMapLayerLegendUtils.setLegendNodeOrder(node, [] if index is None else [index])
+        if not labelled:
+            # Le titre porte le nom : il redevient visible s'il était caché.
+            if QgsLegendRenderer.nodeLegendStyle(node, model) == QgsLegendStyle.Style.Hidden:
+                QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Subgroup)
+        else:
+            QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, index, node.name())
+            QgsLegendRenderer.setNodeLegendStyle(node, QgsLegendStyle.Style.Hidden)
         model.refreshLayerLegend(node)
 
 
@@ -234,11 +464,12 @@ def fit_legend(layout, legend, max_width, max_height, family=None):
     """Fait tenir la légende dans `max_width` × `max_height` mm (voir `LEGEND_STEPS`) et rend
     `(essai retenu, tient)`.
 
-    Garantie : le cadre de la légende ne dépasse jamais sa colonne. Si même le dernier essai
-    (couches repliées sur leur nom, texte à 40 %, trois colonnes) ne tient pas, le cadre est
-    borné à la colonne et la légende y est coupée (`tient` vaut False) : elle ne mord jamais sur
-    les sources. Repliée, la légende n'est plus filtrée sur la carte : elle peut citer une couche
-    sans objet dans le cadre (accepté)."""
+    Garantie : le cadre de la légende ne dépasse jamais sa colonne. Si même le dernier essai (couches
+    repliées sur un symbole et leur nom, texte à 40 %, trois colonnes) ne tient pas, le cadre est
+    borné à la colonne et la légende y est coupée (`tient` vaut False) : elle ne mord jamais sur les
+    sources. Repliée, la légende n'est plus filtrée sur la carte : elle peut citer une couche sans
+    objet dans le cadre (accepté) ; le symbole de chaque couche est pris parmi ceux que le filtre,
+    calculé juste avant le repli, a gardés."""
     from qgis.core import QgsLayoutSize, QgsLegendStyle
 
     styles = (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group,
@@ -288,8 +519,6 @@ def _decimals(interval):
     return 6
 
 
-# Bas de la colonne de la légende, en mm sur la page de base : les sources sont en dessous.
-LEGEND_BOTTOM = 195
 # Place, en mm, laissée dans la colonne de la légende autour du symbole et du texte, quand un nom
 # de résultat passe à la ligne (entrée 7.9).
 LEGEND_WRAP_MARGIN = 8.0
@@ -301,6 +530,22 @@ LEGEND_TITLE = "cassini/legend_title"
 LEGEND_FIRST_LABEL = "cassini/legend_first_label"
 LEGEND_NODES = "cassini/legend_nodes"
 ELEVATION_SPAN = "cassini/elevation_span"  # même clé que `style_gestures`
+
+
+# Nom des sorties de Cassini (`core/src/journal/history.rs::output_file`) : `{étape}-{id}` ou
+# `{étape}-{id}-{nom}`, l'id de commande en `famille.verbe` ; les gestes d'ouverture nomment la
+# couche du radical du fichier.
+OUTPUT_NAME = re.compile(r"(\d+)-[a-z][a-z0-9_]*\.[a-z0-9_]+(-[a-z0-9_]+)?")
+# Nom, dans la légende seule, d'une couche encore nommée comme une sortie de Cassini.
+OUTPUT_LABEL = "Résultat de l'étape %d"
+
+
+def output_step(name):
+    """Numéro d'étape N si `name` est le nom de fichier d'une sortie de Cassini
+    (« 100-analysis.dissolve », « 3-terrain.viewshed-visible »), sinon None. Un nom que
+    l'utilisateur a donné (« 2024-parcelles », « Zone tampon ») n'en est pas un."""
+    match = OUTPUT_NAME.fullmatch(name or "")
+    return int(match.group(1)) if match else None
 
 
 def apply_legend_labels(node, layer):
@@ -346,6 +591,119 @@ def highlighted_clone(layer, style):
         return None
     styler.apply_single(clone, geometry, style["symbol"], style["opacity"])
     return clone
+
+
+def ramp_decimals(low, high):
+    """Décimales des bornes d'une rampe de couleurs dans la légende (bogue 10 du backlog) : deux
+    chiffres significatifs sur l'écart des bornes, de 0 à 4 décimales (« 1 326 » pour un MNT de
+    1 355 m d'écart, « 0,85 » pour un indice de 0,12 à 0,85)."""
+    span = abs(high - low)
+    if not span > 0:
+        return 0
+    return max(0, min(4, 1 - int(math.floor(math.log10(span)))))
+
+
+def _ramp_settings(renderer):
+    """Réglages de la légende en rampe d'un rendu de raster, et le rendu ou la fonction qui les
+    porte ; `(None, None)` si le rendu n'en a pas."""
+    if renderer is None:
+        return None, None
+    if renderer.type() == "singlebandgray":
+        return renderer.legendSettings(), renderer
+    if renderer.type() == "singlebandpseudocolor" and renderer.shader() is not None:
+        from qgis.core import QgsColorRampShader
+
+        function = renderer.shader().rasterShaderFunction()
+        # Seule une rampe continue écrit ses bornes ; des classes ont leurs propres libellés.
+        if isinstance(function, QgsColorRampShader) and (
+                function.colorRampType() == QgsColorRampShader.Type.Interpolated):
+            return function.legendSettings(), function
+    return None, None
+
+
+def _ramp_bounds(renderer):
+    if renderer.type() == "singlebandgray":
+        enhancement = renderer.contrastEnhancement()
+        if enhancement is None:
+            return None
+        return enhancement.minimumValue(), enhancement.maximumValue()
+    function = renderer.shader().rasterShaderFunction()
+    return function.minimumValue(), function.maximumValue()
+
+
+def rounded_ramp_settings(layer):
+    """Réglages de légende d'un raster dont la rampe écrirait ses bornes avec plus de décimales
+    qu'il n'en faut (« 1 326,349731 », bogue 10) : une copie aux bornes arrondies par
+    `ramp_decimals`. None quand rien n'est à arrondir : couche qui n'est pas un raster en rampe,
+    légende de Cassini (`layer.set_style`, bornes déjà écrites), libellés de bornes posés par
+    l'utilisateur, format déjà assez court."""
+    from qgis.core import QgsBasicNumericFormat, QgsColorRampLegendNodeSettings, QgsRasterLayer
+
+    if not isinstance(layer, QgsRasterLayer):
+        return None
+    if layer.customProperty(ELEVATION_SPAN) or layer.customProperty(LEGEND_NODES):
+        return None
+    settings, _owner = _ramp_settings(layer.renderer())
+    bounds = _ramp_bounds(layer.renderer()) if settings is not None else None
+    if bounds is None or settings.minimumLabel() or settings.maximumLabel():
+        return None
+    decimals = ramp_decimals(*bounds)
+    current = settings.numericFormat()
+    if isinstance(current, QgsBasicNumericFormat) and current.numberDecimalPlaces() <= decimals:
+        return None
+    rounded = QgsBasicNumericFormat()
+    rounded.setNumberDecimalPlaces(decimals)
+    rounded.setShowTrailingZeros(False)
+    rounded.setShowThousandsSeparator(True)
+    # Une copie : `setLegendSettings` prend possession de l'objet et libère l'ancien, que
+    # `legendSettings()` rend sans le céder (le repasser ferait planter QGIS).
+    settings = QgsColorRampLegendNodeSettings(settings)
+    settings.setNumericFormat(rounded)
+    return settings
+
+
+def rounded_ramp_clone(layer):
+    """Clone en mémoire du raster aux bornes de rampe arrondies (`rounded_ramp_settings`), ou None
+    s'il n'y a rien à arrondir. Le clone n'est jamais ajouté au projet : la couche d'origine garde
+    son style."""
+    if rounded_ramp_settings(layer) is None:
+        return None
+    clone = layer.clone()
+    if clone is None:
+        return None
+    _settings, owner = _ramp_settings(clone.renderer())
+    owner.setLegendSettings(rounded_ramp_settings(clone))
+    return clone
+
+
+def restore_ramps(restore):
+    """Repose les réglages de rampe d'origine (`round_ramps_for_atlas`), couche par couche : une
+    couche retirée entre-temps, ou dont le rendu a changé de genre, est passée."""
+    for layer, settings in restore:
+        try:
+            _settings, owner = _ramp_settings(layer.renderer())
+        except RuntimeError:  # couche C++ détruite
+            continue
+        if owner is not None:
+            owner.setLegendSettings(settings)
+
+
+def round_ramps_for_atlas(layers):
+    """Pour un atlas : bornes de rampe arrondies posées sur les couches elles-mêmes le temps de
+    l'export, rend `[(couche, réglages d'origine)]` que `MountedAtlas.remove` repose. L'algorithme
+    d'atlas de QGIS copie la mise en page et n'y retrouve que les couches du projet : un clone y
+    serait remplacé par la couche d'origine."""
+    from qgis.core import QgsColorRampLegendNodeSettings
+
+    restore = []
+    for layer in layers:
+        settings = rounded_ramp_settings(layer)
+        if settings is None:
+            continue
+        original, owner = _ramp_settings(layer.renderer())
+        restore.append((layer, QgsColorRampLegendNodeSettings(original)))
+        owner.setLegendSettings(settings)
+    return restore
 
 
 def hide_band_label(model, node, layer):
@@ -546,7 +904,7 @@ class LayoutBackend(QgisBackend):
         }
 
     def compose(self, layers, title, sources_text, authid, box, scale=None, page=None, grid=None,
-                header=None, footer=None, focus=None, print_layout=False):
+                header=None, footer=None, focus=None, print_layout=False, ramp_clones=True):
         """Monte la mise en page, sans l'exporter ni l'ajouter au gestionnaire du projet, rend
         `(mise en page, carte, éléments posés, avertissements)` ; les éléments sont les clés de
         `EXPECTED_ITEMS`, puis de `OPTIONAL_ITEMS` posés. `header`, `footer` : une ligne
@@ -576,6 +934,7 @@ class LayoutBackend(QgisBackend):
             QgsLayoutItemScaleBar,
             QgsLayoutPoint,
             QgsLayoutSize,
+            QgsMapLayerLegendUtils,
             QgsProject,
             QgsRectangle,
             QgsVectorLayer,
@@ -592,15 +951,16 @@ class LayoutBackend(QgisBackend):
             if orientation == "landscape"
             else QgsLayoutItemPage.Orientation.Portrait,
         )
-        # Positions écrites pour 297 × 210 mm, rapportées à la page (facteurs 1 en A4 paysage).
-        width, height = page_dimensions(page)
-        fx, fy = width / BASE_PAGE[0], height / BASE_PAGE[1]
-        ff = min(fx, fy)
+        # Places du gabarit de l'orientation, rapportées à la page (facteurs 1 en A4 paysage comme
+        # en A4 portrait).
+        frames = page_frames(page)
+        ff = frames["font"]
         family = map_font_family()
 
-        def place(item, x, y, w, h):
-            item.attemptMove(QgsLayoutPoint(x * fx, y * fy))
-            item.attemptResize(QgsLayoutSize(w * fx, h * fy))
+        def place(item, frame):
+            x, y, w, h = frame
+            item.attemptMove(QgsLayoutPoint(x, y))
+            item.attemptResize(QgsLayoutSize(w, h))
             layout.addLayoutItem(item)
             return item
 
@@ -608,7 +968,7 @@ class LayoutBackend(QgisBackend):
             # Taille de police entière quand le facteur vaut 1 : rendu d'avant à l'identique.
             return size if ff == 1 else max(1, int(round(size * ff)))
 
-        def label(text, x, y, w, h, size, bold=False, centered=False):
+        def label(text, frame, size, bold=False, centered=False):
             item = QgsLayoutItemLabel(layout)
             item.setText(text)
             font = QFont()
@@ -621,7 +981,7 @@ class LayoutBackend(QgisBackend):
                 from qgis.PyQt.QtCore import Qt
 
                 item.setHAlign(Qt.AlignmentFlag.AlignHCenter)
-            return place(item, x, y, w, h)
+            return place(item, frame)
 
         # Carte : couches visibles seules, cadrée sur leur emprise (zoomToExtent garde la taille).
         # Résultats d'un plan (entrée 7.9) : un clone en mémoire stylé remplace la couche dans la
@@ -636,11 +996,18 @@ class LayoutBackend(QgisBackend):
                         drawn[layers.index(layer)] = clone
                     else:
                         warnings.append(CLONE_FAILED % text)
+        # Rampe d'un raster aux bornes trop précises : un clone aux bornes arrondies la dessine,
+        # dans la carte et la légende (bogue 10) ; la couche du projet n'est jamais touchée.
+        for index, layer in enumerate(drawn):
+            if ramp_clones and layer is layers[index]:
+                clone = rounded_ramp_clone(layer)
+                if clone is not None:
+                    drawn[index] = clone
         carte = QgsLayoutItemMap(layout)
         carte.setCrs(QgsCoordinateReferenceSystem(authid))
         carte.setLayers(drawn)
         carte.focus_clones = [d for d, o in zip(drawn, layers) if d is not o]  # tenus jusqu'à l'export
-        place(carte, 10, 22, 200, 160)
+        place(carte, frames["map"])
         carte.zoomToExtent(QgsRectangle(*box))
         if scale is not None:
             carte.setScale(scale)
@@ -672,49 +1039,75 @@ class LayoutBackend(QgisBackend):
             grid_map.setLayers([empty_layer])
             grid_map.setBackgroundEnabled(False)
             grid_map.setFrameEnabled(False)
-            place(grid_map, 10, 22, 200, 160)
+            place(grid_map, frames["map"])
             grid_map.setExtent(carte.extent())
             grid_map.empty_layer = empty_layer  # tenue en vie jusqu'à l'export
-            map_grid = QgsLayoutItemMapGrid("Carroyage", grid_map)
-            map_grid.setCrs(grid_crs)
-            map_grid.setIntervalX(grid["interval"])
-            map_grid.setIntervalY(grid["interval"])
-            map_grid.setStyle(QgsLayoutItemMapGrid.GridStyle.Solid)
-            if grid.get("mgrs"):
-                # Les deux chiffres du kilomètre ; à 100 km, toujours 00 : pas d'étiquette.
-                map_grid.setAnnotationEnabled(grid["interval"] < 100000.0 and not dense)
-                map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.CustomFormat)
-                map_grid.setAnnotationExpression(MGRS_LABEL_EXPRESSION)
-            else:
-                map_grid.setAnnotationEnabled(True)
-                map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.Decimal)
-                map_grid.setAnnotationPrecision(_decimals(grid["interval"]))
-            # Étiquettes à gauche et en bas seulement : à droite, elles mordraient sur la légende,
-            # en haut sur le titre. Un seul axe par bord (Y à gauche, X en bas) : sur une grille
-            # inclinée, les deux se superposeraient dans les coins.
-            for side in (QgsLayoutItemMapGrid.BorderSide.Right, QgsLayoutItemMapGrid.BorderSide.Top):
-                map_grid.setAnnotationDisplay(QgsLayoutItemMapGrid.DisplayMode.HideAll, side)
-            map_grid.setAnnotationDisplay(
-                QgsLayoutItemMapGrid.DisplayMode.LatitudeOnly, QgsLayoutItemMapGrid.BorderSide.Left
+            # Pas trop fin pour la page (bogue 2 du backlog) : toutes les lignes restent au pas
+            # demandé, en trait gris fin, et seule une ligne sur `label_step` porte sa coordonnée,
+            # par une seconde grille sans ligne au pas × `label_step` ; le résultat le dit.
+            mgrs = grid.get("mgrs")
+            decimals = _decimals(grid["interval"])
+            label_step, light, spacing = grid_readability(
+                in_grid, grid["interval"], frames["map"][2:], points(6), decimals
             )
-            map_grid.setAnnotationDisplay(
-                QgsLayoutItemMapGrid.DisplayMode.LongitudeOnly, QgsLayoutItemMapGrid.BorderSide.Bottom
-            )
-            grid_format = with_family(map_grid.annotationTextFormat(), family)
-            grid_format.setSize(points(6))
-            map_grid.setAnnotationTextFormat(grid_format)
-            grid_map.grids().addGrid(map_grid)
-            map_grid.setEnabled(True)
+            if mgrs:
+                label_step = 1  # le MGRS garde sa règle : aucune étiquette au-delà de 60 lignes
+            notice = grid_warning(label_step, light, spacing)
+            if notice is not None:
+                warnings.append(notice)
 
-        title_label = label(title, 10, 6, 277, 14, 18, bold=True)
-        header_label = label(header, 10, 0.8, 277, 4.8, 7, centered=True) if header else None
-        footer_label = label(footer, 10, 205, 277, 4.6, 7, centered=True) if footer else None
+            def add_grid(name, interval, lines, annotated):
+                map_grid = QgsLayoutItemMapGrid(name, grid_map)
+                map_grid.setCrs(grid_crs)
+                map_grid.setIntervalX(interval)
+                map_grid.setIntervalY(interval)
+                map_grid.setStyle(
+                    QgsLayoutItemMapGrid.GridStyle.Solid
+                    if lines
+                    else QgsLayoutItemMapGrid.GridStyle.FrameAnnotationsOnly
+                )
+                if lines and light:
+                    map_grid.setGridLineWidth(LIGHT_GRID_WIDTH_MM)
+                    map_grid.setGridLineColor(QColor(*LIGHT_GRID_COLOR))
+                if mgrs:
+                    # Les deux chiffres du kilomètre ; à 100 km, toujours 00 : pas d'étiquette.
+                    map_grid.setAnnotationEnabled(annotated and grid["interval"] < 100000.0 and not dense)
+                    map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.CustomFormat)
+                    map_grid.setAnnotationExpression(MGRS_LABEL_EXPRESSION)
+                else:
+                    map_grid.setAnnotationEnabled(annotated)
+                    map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.Decimal)
+                    map_grid.setAnnotationPrecision(decimals)
+                # Étiquettes à gauche et en bas seulement : à droite, elles mordraient sur la
+                # légende, en haut sur le titre. Un seul axe par bord (Y à gauche, X en bas) : sur
+                # une grille inclinée, les deux se superposeraient dans les coins.
+                for side in (QgsLayoutItemMapGrid.BorderSide.Right, QgsLayoutItemMapGrid.BorderSide.Top):
+                    map_grid.setAnnotationDisplay(QgsLayoutItemMapGrid.DisplayMode.HideAll, side)
+                map_grid.setAnnotationDisplay(
+                    QgsLayoutItemMapGrid.DisplayMode.LatitudeOnly, QgsLayoutItemMapGrid.BorderSide.Left
+                )
+                map_grid.setAnnotationDisplay(
+                    QgsLayoutItemMapGrid.DisplayMode.LongitudeOnly, QgsLayoutItemMapGrid.BorderSide.Bottom
+                )
+                grid_format = with_family(map_grid.annotationTextFormat(), family)
+                grid_format.setSize(points(6))
+                map_grid.setAnnotationTextFormat(grid_format)
+                grid_map.grids().addGrid(map_grid)
+                map_grid.setEnabled(True)
+
+            add_grid("Carroyage", grid["interval"], True, label_step == 1)
+            if label_step > 1:
+                add_grid("Carroyage, étiquettes", grid["interval"] * label_step, False, True)
+
+        title_label = label(title, frames["title"], 18, bold=True)
+        header_label = label(header, frames["header"], 7, centered=True) if header else None
+        footer_label = label(footer, frames["footer"], 7, centered=True) if footer else None
         squares_label = None
         if grid is not None and grid.get("mgrs"):
             km = int(round(grid["interval"] / 1000.0))
             squares_label = label(
                 "Carroyage MGRS (USNG) de %d km\nCarrés de 100 km : %s" % (km, ", ".join(grid["squares"])),
-                142, 167, 66, 14, 7,
+                frames["squares"], 7,
             )
             squares_label.setBackgroundEnabled(True)
             squares_label.setBackgroundColor(QColor(255, 255, 255, 230))
@@ -728,8 +1121,9 @@ class LayoutBackend(QgisBackend):
             fitted = squares_label.sizeWithUnits()
             squares_label.attemptResize(QgsLayoutSize(fitted.width() * 1.15 + 3.0, fitted.height()))
             size = squares_label.sizeWithUnits()
+            map_x, map_y, map_w, map_h = frames["map"]
             squares_label.attemptMove(
-                QgsLayoutPoint((10 + 200) * fx - size.width() - 1.5, (22 + 160) * fy - size.height() - 1.5)
+                QgsLayoutPoint(map_x + map_w - size.width() - 1.5, map_y + map_h - size.height() - 1.5)
             )
 
         legend = QgsLayoutItemLegend(layout)
@@ -743,6 +1137,9 @@ class LayoutBackend(QgisBackend):
             # Une couche que l'échelle de la carte masque n'est pas dessinée : pas de légende.
             if layer.hasScaleBasedVisibility() and not layer.isInScaleRange(map_scale):
                 continue
+            # Un tableau sans géométrie ne dessine rien : hors de la légende (il reste aux sources).
+            if isinstance(layer, QgsVectorLayer) and not layer.isSpatial():
+                continue
             install_legend(layer)  # légende de Cassini d'un projet rouvert (style_gestures)
             node = root.addLayer(layer)
             apply_legend_labels(node, layer)
@@ -750,20 +1147,35 @@ class LayoutBackend(QgisBackend):
             if text:
                 node.setUseLayerName(False)  # le nœud seul est renommé, jamais la couche
                 node.setName(text)
+            step = output_step(node.name())  # un libellé de `focus` ou du style prime
+            if step is not None:
+                # Sortie d'un plan précédent encore sous son nom de fichier : le nœud seul est
+                # renommé, la couche du projet garde son nom.
+                text = OUTPUT_LABEL % step
+                node.setUseLayerName(False)
+                node.setName(text)
+                if not layer.customProperty(LEGEND_FIRST_LABEL) and (
+                        len(legend.model().layerOriginalLegendNodes(node)) == 1
+                        or layer.customProperty(LEGEND_NODES) == "none"):
+                    QgsMapLayerLegendUtils.setLegendNodeUserLabel(node, 0, text)
             legend.model().refreshLayerLegend(node)
             if hide_bands:
                 hide_band_label(legend.model(), node, layer)
         # Seules les classes présentes dans le cadre de la carte restent à la légende.
         legend.setLegendFilterByMapEnabled(True)
         legend.updateFilterByMap()
-        place(legend, 215, 22, 72, LEGEND_BOTTOM - 22)
+        place(legend, frames["legend"])
+        legend_width, legend_height = frames["legend"][2:]
         if focus is not None:
-            # Le nom en clair d'un résultat est une phrase : il passe à la ligne dans la colonne au
+            # Le nom en clair d'un résultat est une phrase : il passe à la ligne dans une colonne au
             # lieu de faire replier toute la légende sur ses noms (entrée 7.9, relevé sous 3.44).
-            legend.setAutoWrapLinesAfter(max(20.0, 72 * fx - legend.symbolWidth() - LEGEND_WRAP_MARGIN))
+            # Une place plus large que haute (le portrait) se remplit sur deux colonnes : la ligne
+            # se coupe à la largeur d'une des deux, sinon une seule colonne la prendrait toute.
+            column = legend_width if legend_height >= legend_width else legend_width / 2
+            legend.setAutoWrapLinesAfter(max(20.0, column - legend.symbolWidth() - LEGEND_WRAP_MARGIN))
         # Relevés par les sondes : l'essai retenu, et s'il tient sans couper la légende.
         self.legend_step, self.legend_fits = fit_legend(
-            layout, legend, 72 * fx, (LEGEND_BOTTOM - 22) * fy, family
+            layout, legend, legend_width, legend_height, family
         )
 
         scalebar = QgsLayoutItemScaleBar(layout)
@@ -779,24 +1191,26 @@ class LayoutBackend(QgisBackend):
             scale_font.setFamily(family)
         scale_font.setPointSize(points(8))
         scalebar.setFont(scale_font)
-        place(scalebar, 10, 185, 80, 12)
+        place(scalebar, frames["scalebar"])
 
         arrow = QgsLayoutItemPicture(layout)
         arrow.setPicturePath(":/images/north_arrows/layout_default_north_arrow.svg")
         arrow.setLinkedMap(carte)
         arrow.setNorthMode(QgsLayoutItemPicture.NorthMode.GridNorth)
-        # Dans le coin haut droit de la carte, sur un fond blanc : la colonne de droite reste
-        # à la légende, qu'aucune hauteur ne fait plus mordre sur la flèche.
+        # Dans le coin haut droit de la carte, sur un fond blanc : la place de la légende (colonne
+        # de droite en paysage, sous la carte en portrait) ne mord jamais sur la flèche.
         arrow.setBackgroundEnabled(True)
         arrow.setBackgroundColor(QColor(255, 255, 255, 210))
-        place(arrow, 193, 24, 15, 15)
+        place(arrow, frames["arrow"])
 
         # Avec un pied de page, la ligne des sources lui laisse le bas de la page, en 7 pt : trois
         # lignes de sources détaillées tiennent au-dessus du pied (relevé sur le rendu A3).
         if footer:
-            sources_label = label(sources_text, 10, 197, 277, 7.6, 7)
+            sources_label = label(sources_text, frames["sources_footer"], 7)
+            fit_sources(layout, sources_label, 7, points)
         else:
-            sources_label = label(sources_text, 10, 198, 277, 10, 8)
+            sources_label = label(sources_text, frames["sources"], 8)
+            fit_sources(layout, sources_label, 8, points)
 
         # Relu depuis la mise en page elle-même : un élément absent ne peut pas être annoncé.
         by_type = {type(i): i for i in layout.items()}
@@ -814,6 +1228,67 @@ class LayoutBackend(QgisBackend):
         placed = [key for key in EXPECTED_ITEMS + OPTIONAL_ITEMS if present[key]]
 
         return layout, carte, placed, warnings
+
+
+def wrap_words(text, width, measure):
+    """Lignes du texte renvoyé à la ligne aux espaces, chacune d'au plus `width` selon `measure`
+    (largeur d'un bout de texte) ; un mot plus large que `width` reste seul sur sa ligne."""
+    lines, current = [], ""
+    for word in text.split(" "):
+        candidate = word if not current else current + " " + word
+        if current and measure(candidate) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    lines.append(current)
+    return lines
+
+
+def text_height(layout, item, text):
+    """Hauteur en mm qu'il faut au texte `text` dans le cadre de l'étiquette `item`, comptée au
+    plus large de deux mesures des lignes (relevé sous QGIS 3.44.15 : chacune a, seule, compté une
+    ligne de moins que le PDF rendu sur l'un des gabarits) : le moteur de texte de QGIS mesuré à
+    300 dpi (`wrappedText`), et une coupure aux espaces selon `QgsLayoutUtils.textWidthMM` sur
+    97 % de la largeur. La hauteur des lignes est celle du moteur de texte."""
+    from qgis.core import Qgis, QgsLayoutUtils, QgsTextRenderer
+
+    text_format = item.textFormat()
+    font = text_format.toQFont()
+    font.setPointSizeF(text_format.size())
+    width = item.sizeWithUnits().width() - 2 * item.marginX()
+    context = QgsLayoutUtils.createRenderContextForLayout(layout, None, 300)
+    k = context.scaleFactor()
+    count = max(
+        len(QgsTextRenderer.wrappedText(context, text, width * k, text_format)),
+        len(wrap_words(text, width * 0.97, lambda part: QgsLayoutUtils.textWidthMM(font, part))),
+    )
+    height = QgsTextRenderer.textHeight(context, text_format, ["Hg"] * count, Qgis.TextLayoutMode.Rectangle)
+    return height / k + 2 * item.marginY()
+
+
+def fit_sources(layout, item, size, points):
+    """Fait tenir la ligne des sources dans son cadre (bogue 9 du backlog) : la police descend d'un
+    point à la fois de `size` à `MIN_SOURCES_POINTS` (en points de la page de base, `points` les
+    rapporte à la page) ; si le texte déborde encore, il garde ses premières entrées et finit par
+    « … et N autres ». Rend le texte posé."""
+    text = item.text()
+    room = item.sizeWithUnits().height()
+    text_format = item.textFormat()
+    for step in range(size, MIN_SOURCES_POINTS - 1, -1):
+        text_format.setSize(points(step))
+        item.setTextFormat(text_format)
+        if text_height(layout, item, text) <= room:
+            return text
+    entries = split_sources(text)
+    if entries is None or len(entries) < 2:
+        return text  # une seule entrée : rien à abréger, la plus petite police est gardée
+    kept = longest_fitting(
+        len(entries) - 1, lambda k: text_height(layout, item, abridged_sources(entries, k)) <= room
+    )
+    text = abridged_sources(entries, kept)
+    item.setText(text)
+    return text
 
 
 def _padded(box):
@@ -1111,6 +1586,7 @@ class MountedAtlas:
         self.details = details
         self.page_count = 0
         self.items = []
+        self.restore = []  # réglages de rampe d'origine à reposer (`round_ramps_for_atlas`)
 
     def remove(self):
         layout, self.layout = self.layout, None
@@ -1118,8 +1594,24 @@ class MountedAtlas:
             return
         from qgis.core import QgsProject
 
-        QgsProject.instance().layoutManager().removeLayout(layout)
+        restore, self.restore = self.restore, []
+        try:
+            restore_ramps(restore)
+        finally:
+            QgsProject.instance().layoutManager().removeLayout(layout)
 
+
+
+# Cadrage de chaque page d'atlas (bogue 4 du backlog, 2026-12-03). La marge de QGIS est totale,
+# partagée entre les deux côtés (relevé sous 3.44.15 : 0,1 donne 5 % de l'étendue de chaque côté) :
+# 0,4 laisse 20 % de chaque côté, l'entité occupe au plus 71 % du cadre.
+ATLAS_MARGIN = 0.4
+# Échelle plancher (dénominateur) : une entité minuscule reste dans son terrain ; à 1:5 000, une
+# A4 montre environ 1 000 × 800 m, l'échelle courante d'un plan de situation.
+ATLAS_MIN_SCALE = 5000
+# Bornes, en mm, de la barre d'échelle entière d'un atlas (deux segments) : elle tient dans les
+# 80 mm de sa place (`compose`) sur chaque page.
+ATLAS_BAR_MM = (30.0, 60.0)
 
 ZERO_WIDTH = chr(0x200B)  # espace à largeur nulle
 
@@ -1137,15 +1629,39 @@ def atlas_title(title, field_name):
     return text
 
 
+def fit_atlas_scalebar(scalebar):
+    """La barre d'échelle d'un atlas : longueur de segment recalculée à chaque page (QGIS choisit un
+    nombre rond d'unités qui tient entre `ATLAS_BAR_MM`), en mètres."""
+    from qgis.core import Qgis
+
+    scalebar.setSegmentSizeMode(Qgis.ScaleBarSegmentSizeMode.FitWidth)
+    scalebar.setMinimumBarWidth(ATLAS_BAR_MM[0])
+    scalebar.setMaximumBarWidth(ATLAS_BAR_MM[1])
+    scalebar.setUnits(Qgis.DistanceUnit.Meters)
+    scalebar.setUnitLabel("m")
+
+
 def mount_atlas(coverage, title, label_field=None, backend=None):
     """Monte la mise en page d'atlas des couches locales visibles (même mise en page que l'export
     simple, `LayoutBackend.compose`) et l'ajoute au gestionnaire du projet sous un nom unique ;
     rend un `MountedAtlas` que l'appelant retire (`remove`). La couverture est `coverage` (une page
     par entité, aucun filtre ni tri : AD-23). Lève `GestureError` : `layout.empty` sans couche locale
-    visible, `layer.empty` pour une couverture sans entité."""
+    visible, `layer.empty` pour une couverture sans entité.
+
+    Chaque page est cadrée sur son entité avec une marge de 20 % de son étendue de chaque côté
+    (`ATLAS_MARGIN`), sans descendre sous l'échelle plancher 1:`ATLAS_MIN_SCALE` (une grande entité
+    garde l'échelle automatique) ; la barre d'échelle recalcule son segment à chaque page
+    (`fit_atlas_scalebar`), en mètres. L'export simple garde son cadrage et sa barre."""
     import uuid
 
-    from qgis.core import QgsLayoutItemMap, QgsProject
+    from qgis.core import (
+        QgsLayoutItemLegend,
+        QgsLayoutItemMap,
+        QgsLayoutItemScaleBar,
+        QgsLayoutObject,
+        QgsProject,
+        QgsProperty,
+    )
 
     backend = backend if backend is not None else LayoutBackend()
     layers = backend.visible_layers()
@@ -1161,24 +1677,46 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     # chaque page la recadre ensuite sur son entité.
     frame_box = _union([e for layer, e in zip(layers, extents) if backend.is_vector(layer)]) or box
     names, details, sources_text = describe_sources(backend, layers)
-    layout, carte, placed, _ = backend.compose(
-        layers, atlas_title(title, label_field), sources_text, crs, _padded(frame_box), print_layout=True
-    )
-    name = "cassini-atlas-%s" % uuid.uuid4().hex
-    layout.setName(name)
-    atlas = layout.atlas()
-    atlas.setCoverageLayer(coverage)
-    atlas.setEnabled(True)
-    atlas.setFilterFeatures(False)
-    atlas.setHideCoverage(False)
-    carte.setAtlasDriven(True)
-    carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
-    carte.setAtlasMargin(0.1)
-    manager = QgsProject.instance().layoutManager()
-    if not manager.addLayout(layout):
-        raise GestureError(EXPORT_FAILED, "La mise en page de l'atlas n'a pas pu être ajoutée au projet.")
+    restore = round_ramps_for_atlas(layers)
+    try:
+        layout, carte, placed, _ = backend.compose(
+            layers, atlas_title(title, label_field), sources_text, crs, _padded(frame_box),
+            print_layout=True, ramp_clones=False,
+        )
+        name = "cassini-atlas-%s" % uuid.uuid4().hex
+        layout.setName(name)
+        atlas = layout.atlas()
+        atlas.setCoverageLayer(coverage)
+        atlas.setEnabled(True)
+        atlas.setFilterFeatures(False)
+        atlas.setHideCoverage(False)
+        carte.setAtlasDriven(True)
+        carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
+        carte.setAtlasMargin(ATLAS_MARGIN)
+        # Chaque page ne cite que ce qu'elle dessine (bogue 10) : le filtre de la légende sur la carte,
+        # levé par le repli de la légende, est remis ; QGIS le recalcule à chaque page. Une couche
+        # repliée sur une classe absente de la page en sort aussi (voir le deferred-work).
+        for item in layout.items():
+            if isinstance(item, QgsLayoutItemLegend):
+                item.setLegendFilterByMapEnabled(True)
+        # Échelle plancher : QGIS cadre d'abord la page sur l'entité, puis l'échelle définie par les
+        # données est relue sur ce cadrage (`@map_scale`) et le centre est gardé.
+        carte.dataDefinedProperties().setProperty(
+            QgsLayoutObject.DataDefinedProperty.MapScale,
+            QgsProperty.fromExpression("max(%d, @map_scale)" % ATLAS_MIN_SCALE),
+        )
+        for item in layout.items():
+            if isinstance(item, QgsLayoutItemScaleBar):
+                fit_atlas_scalebar(item)
+        manager = QgsProject.instance().layoutManager()
+        if not manager.addLayout(layout):
+            raise GestureError(EXPORT_FAILED, "La mise en page de l'atlas n'a pas pu être ajoutée au projet.")
+    except BaseException:
+        restore_ramps(restore)  # rien de monté : les couches du projet retrouvent leurs réglages
+        raise
     mounted = MountedAtlas(layout, name, layers, skipped, names, details)
     mounted.items = placed
+    mounted.restore = restore
     try:
         atlas.updateFeatures()
         mounted.page_count = int(atlas.count())

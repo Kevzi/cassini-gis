@@ -602,6 +602,49 @@ class LayoutExportTest(unittest.TestCase):
             [0, 2, 1, 2, 6],
         )
 
+    def test_fine_grid_keeps_its_lines_but_labels_one_in_n(self):
+        # Bogue 2 : UTM 31N, carte de 75 × 60 km dans 200 × 160 mm, pas de 1 km : 2,7 mm entre
+        # deux lignes. Avant : chaque ligne étiquetée (pas 1), trait d'origine.
+        frame = (480000.0, 4800000.0, 555000.0, 4860000.0)
+        step, light, spacing = layout_export.grid_readability(frame, 1000.0, (200.0, 160.0), 6, 0)
+        self.assertEqual(step, 5)
+        self.assertTrue(light)
+        self.assertAlmostEqual(spacing, 1000.0 / 75000.0 * 200.0)
+        warning = layout_export.grid_warning(step, light, spacing)
+        self.assertIn("2,7 mm", warning)
+        self.assertIn("une ligne sur 5", warning)
+        self.assertIn("trait est allégé", warning)
+        # Étiquettes sur des valeurs rondes : 1, 2, 5, 10, 20…
+        self.assertEqual(layout_export.grid_readability(frame, 250.0, (200.0, 160.0), 6, 0)[0], 20)
+
+    def test_reasonable_grid_is_left_as_before(self):
+        frame = (480000.0, 4800000.0, 555000.0, 4860000.0)
+        for interval in (10000.0, 5000.0):
+            step, light, spacing = layout_export.grid_readability(frame, interval, (200.0, 160.0), 6, 0)
+            self.assertEqual((step, light), (1, False))
+            self.assertIsNone(layout_export.grid_warning(step, light, spacing))
+        # A3 paysage (carte de 283 × 226 mm, police de 8 points), 1 km sur 23,3 × 18,65 km : 12 mm
+        # entre deux lignes, assez pour des abscisses de six chiffres ; la grille d'avant (le cas
+        # de probe_layout_export.py).
+        a3 = (640000.0, 6840000.0, 663300.0, 6858650.0)
+        step, light, spacing = layout_export.grid_readability(a3, 1000.0, (282.8, 226.3), 8, 0)
+        self.assertEqual((step, light), (1, False))
+        self.assertIsNone(layout_export.grid_warning(step, light, spacing))
+        # Écart suffisant pour les étiquettes, mais trait serré : allégé seul.
+        self.assertEqual(
+            layout_export.grid_warning(1, True, 4.2),
+            "Carroyage serré pour cette carte (une ligne tous les 4,2 mm sur la page) : le pas "
+            "demandé est gardé, mais le trait est allégé.",
+        )
+
+    def test_fine_graticule_labels_multiples_of_its_interval(self):
+        # 0,01° sur un cadre de 0,74° × 0,54° : 2,7 mm entre deux lignes, étiquettes à 2 décimales.
+        frame = (2.76, 43.33, 3.50, 43.87)
+        step, light, _ = layout_export.grid_readability(frame, 0.01, (200.0, 160.0), 6, 2)
+        self.assertEqual((step, light), (5, True))
+        # Cadre plat (un côté nul) : l'autre axe décide, sans division par zéro.
+        self.assertEqual(layout_export.grid_readability((0.0, 0.0, 0.0, 60.0), 10.0, (200.0, 160.0), 6, 0)[0], 1)
+
     def test_expected_items_are_the_five_plus_title(self):
         self.assertEqual(
             set(layout_export.EXPECTED_ITEMS),
@@ -662,6 +705,139 @@ class RemoteLayersTest(unittest.TestCase):
             (None, None),
         ):
             self.assertFalse(remote(provider, source), (provider, source))
+
+
+class OutputStepTest(unittest.TestCase):
+    """Reconnaissance du nom de fichier d'une sortie de Cassini (`output_step`), pour la légende."""
+
+    def test_an_output_name_gives_its_step(self):
+        self.assertEqual(layout_export.output_step("100-analysis.dissolve"), 100)
+        self.assertEqual(layout_export.output_step("3-terrain.viewshed-visible"), 3)
+        self.assertEqual(layout_export.OUTPUT_LABEL % 100, "Résultat de l'étape 100")
+
+    def test_a_name_given_by_the_user_is_kept(self):
+        for name in ("2024-parcelles", "Zone tampon", "100-analysis.dissolve copie", "", None):
+            self.assertIsNone(layout_export.output_step(name), name)
+
+
+class AtlasFramingTest(unittest.TestCase):
+    """Cadrage et barre d'échelle des pages d'un atlas (bogue 4 du backlog)."""
+
+    def test_each_side_keeps_ten_to_twenty_percent_of_the_feature(self):
+        # La marge de QGIS est totale, partagée entre les deux côtés.
+        side = layout_export.ATLAS_MARGIN / 2
+        self.assertGreaterEqual(side, 0.10)
+        self.assertLessEqual(side, 0.20)
+
+    def test_a_tiny_feature_is_shown_at_least_at_one_to_five_thousand(self):
+        self.assertEqual(layout_export.ATLAS_MIN_SCALE, 5000)
+
+    def test_the_bar_fits_in_its_place(self):
+        low, high = layout_export.ATLAS_BAR_MM
+        self.assertLess(0, low)
+        self.assertLess(low, high)
+        self.assertLessEqual(high, 80)  # `compose` lui donne 80 mm de large
+
+    def test_the_bar_is_refitted_on_each_page_in_metres(self):
+        import types
+        from unittest import mock
+
+        core = types.ModuleType("qgis.core")
+        core.Qgis = types.SimpleNamespace(
+            ScaleBarSegmentSizeMode=types.SimpleNamespace(FitWidth="fit", Fixed="fixed"),
+            DistanceUnit=types.SimpleNamespace(Meters="m", Kilometers="km"),
+        )
+        calls = {}
+
+        class Bar:
+            """Barre de doublure : chaque réglage est relevé avec ses arguments."""
+
+            def __getattr__(self, name):
+                return lambda *args: calls.__setitem__(name, args)
+
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}):
+            layout_export.fit_atlas_scalebar(Bar())
+        self.assertEqual(calls["setSegmentSizeMode"], ("fit",))
+        self.assertEqual(calls["setMinimumBarWidth"], (layout_export.ATLAS_BAR_MM[0],))
+        self.assertEqual(calls["setMaximumBarWidth"], (layout_export.ATLAS_BAR_MM[1],))
+        self.assertEqual(calls["setUnits"], ("m",))
+        self.assertEqual(calls["setUnitLabel"], ("m",))
+
+
+class PageFramesTest(unittest.TestCase):
+    """Places des éléments par orientation (`page_frames`, bogue 5 du backlog)."""
+
+    BEFORE = {  # places du paysage A4 d'avant le gabarit portrait
+        "title": (10, 6, 277, 14),
+        "header": (10, 0.8, 277, 4.8),
+        "footer": (10, 205, 277, 4.6),
+        "map": (10, 22, 200, 160),
+        "legend": (215, 22, 72, 173),
+        "scalebar": (10, 185, 80, 12),
+        "arrow": (193, 24, 15, 15),
+        "squares": (142, 167, 66, 14),
+        "sources": (10, 198, 277, 10),
+        "sources_footer": (10, 197, 277, 7.6),
+    }
+
+    def assertFramesEqual(self, actual, expected):
+        self.assertEqual(set(actual) - {"font"}, set(expected))
+        for key, rect in expected.items():
+            for a, e in zip(actual[key], rect):
+                self.assertAlmostEqual(a, e, places=2, msg=key)
+
+    @staticmethod
+    def overlap(a, b):
+        return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+    def test_a4_landscape_keeps_the_places_of_before(self):
+        for page in (None, ("a4", "landscape")):
+            frames = layout_export.page_frames(page)
+            self.assertFramesEqual(frames, self.BEFORE)
+            self.assertEqual(frames["font"], 1)
+
+    def test_a3_landscape_is_the_old_places_in_proportion(self):
+        fx, fy = 420.0 / 297.0, 297.0 / 210.0
+        expected = {k: (x * fx, y * fy, w * fx, h * fy) for k, (x, y, w, h) in self.BEFORE.items()}
+        frames = layout_export.page_frames(("a3", "landscape"))
+        self.assertFramesEqual(frames, expected)
+        self.assertAlmostEqual(frames["font"], min(fx, fy))
+
+    def test_a4_portrait_puts_the_map_first_and_the_legend_under_it(self):
+        frames = layout_export.page_frames(("a4", "portrait"))
+        width, height = 210.0, 297.0
+        self.assertEqual(frames["font"], 1)
+        mx, my, mw, mh = frames["map"]
+        self.assertGreaterEqual(mw * mh / (width * height), 0.55)
+        for key in ("legend", "scalebar"):
+            self.assertGreaterEqual(frames[key][1], my + mh, key)
+        for key, rect in frames.items():
+            if key == "font":
+                continue
+            x, y, w, h = rect
+            self.assertGreaterEqual(x, 0, key)
+            self.assertGreaterEqual(y, 0, key)
+            self.assertLessEqual(x + w, width, key)
+            self.assertLessEqual(y + h, height, key)
+        # Sans pied de page, puis avec : aucun chevauchement.
+        for keys in (("map", "legend", "scalebar", "title", "sources"),
+                     ("map", "legend", "scalebar", "title", "header", "sources_footer", "footer")):
+            for i, a in enumerate(keys):
+                for b in keys[i + 1:]:
+                    self.assertFalse(self.overlap(frames[a], frames[b]), (a, b))
+        # Flèche du nord et carrés MGRS : dans le cadre de la carte.
+        for key in ("arrow", "squares"):
+            x, y, w, h = frames[key]
+            self.assertTrue(mx <= x and x + w <= mx + mw and my <= y and y + h <= my + mh, key)
+
+    def test_a3_portrait_is_the_a4_portrait_in_proportion(self):
+        a4 = layout_export.page_frames(("a4", "portrait"))
+        a3 = layout_export.page_frames(("a3", "portrait"))
+        # A3 = A4 × √2, aux arrondis des formats près : chaque axe a son facteur.
+        fx, fy = 297.0 / 210.0, 420.0 / 297.0
+        expected = {k: (r[0] * fx, r[1] * fy, r[2] * fx, r[3] * fy) for k, r in a4.items() if k != "font"}
+        self.assertFramesEqual(a3, expected)
+        self.assertAlmostEqual(a3["font"], min(fx, fy))
 
 
 class LegendFitTest(unittest.TestCase):
@@ -1016,6 +1192,52 @@ class FocusTest(unittest.TestCase):
             self.assertEqual(error.code, "layout.bad_params", bad)
             self.assertIsNone(backend.exported)
         self.assertFalse(os.path.exists(self.out))
+
+
+
+class SourcesFitTest(unittest.TestCase):
+    """Bogue 9 : la ligne des sources se coupe en entrées et s'abrège en « … et N autres »."""
+
+    def test_split_keeps_the_details_in_parentheses(self):
+        text = "Sources : mnt.tif (5 m, fichier du 2025-03-14), gares.gpkg, a (b, c), d.shp"
+        self.assertEqual(
+            layout_export.split_sources(text),
+            ["mnt.tif (5 m, fichier du 2025-03-14)", "gares.gpkg", "a (b, c)", "d.shp"],
+        )
+        self.assertEqual(layout_export.split_sources("Sources : couches du projet (hors fichier)"),
+                         ["couches du projet (hors fichier)"])
+        self.assertIsNone(layout_export.split_sources("autre chose"))
+
+    def test_abridged_sources_says_how_many_are_left_out(self):
+        entries = ["a.gpkg", "b.gpkg", "c.gpkg", "d.gpkg"]
+        self.assertEqual(layout_export.abridged_sources(entries, 2), "Sources : a.gpkg, b.gpkg … et 2 autres")
+        self.assertEqual(layout_export.abridged_sources(entries, 4), "Sources : a.gpkg, b.gpkg, c.gpkg, d.gpkg")
+        self.assertEqual(layout_export.abridged_sources(entries, 3), "Sources : a.gpkg, b.gpkg, c.gpkg … et 1 autre")
+        self.assertEqual(layout_export.abridged_sources(entries, 0), "Sources : 4 (liste trop longue pour la page)")
+
+    def test_longest_fitting(self):
+        for limit in range(0, 12):
+            self.assertEqual(layout_export.longest_fitting(10, lambda k: k <= limit), min(limit, 10))
+        self.assertEqual(layout_export.longest_fitting(0, lambda k: True), 0)
+
+    def test_wrap_words_cuts_at_spaces(self):
+        wrap = layout_export.wrap_words
+        self.assertEqual(wrap("aa bb cc", 5, len), ["aa bb", "cc"])
+        self.assertEqual(wrap("aa bb cc", 100, len), ["aa bb cc"])
+        self.assertEqual(wrap("tres-long-mot x", 3, len), ["tres-long-mot", "x"])
+
+
+class RampDecimalsTest(unittest.TestCase):
+    """Bogue 10 : les bornes d'une rampe s'écrivent avec deux chiffres significatifs sur l'écart."""
+
+    def test_ramp_decimals(self):
+        d = layout_export.ramp_decimals
+        self.assertEqual(d(-29.654203, 1326.349731), 0)  # MNT : « 1 326 »
+        self.assertEqual(d(0, 25), 0)
+        self.assertEqual(d(0, 1), 1)
+        self.assertEqual(d(0.12, 0.85), 2)
+        self.assertEqual(d(0, 0.00001), 4)  # au plus 4
+        self.assertEqual(d(5, 5), 0)  # rampe plate
 
 
 if __name__ == "__main__":

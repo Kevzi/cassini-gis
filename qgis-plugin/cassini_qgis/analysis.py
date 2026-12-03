@@ -20,9 +20,11 @@ import os
 try:  # importés à plat par les tests, en paquet par QGIS
     from .gestures import GestureError
     from .inventory import QgisBackend as _ReadBackend
+    from .layer_add import QgisBackend as _PlacingBackend, place_vector
 except ImportError:  # pragma: no cover
     from gestures import GestureError
     from inventory import QgisBackend as _ReadBackend
+    from layer_add import QgisBackend as _PlacingBackend, place_vector
 
 NOT_FOUND = "layer.not_found"
 NOT_VECTOR = "layer.not_vector"
@@ -2071,13 +2073,18 @@ class QgisBackend(_ReadBackend):
             del layer  # le fournisseur relâche le fichier
 
     def load_output(self, path, name):
-        """Ouvre la couche écrite et l'ajoute au projet ; None si illisible."""
+        """Ouvre la couche écrite et l'ajoute au projet ; None si illisible. Une sortie de
+        polygones se range avec les surfaces et laisse voir la carte, comme une couche ajoutée
+        (`layer_add.place_vector`, bogue 7) ; un tableau sans géométrie se pose en tête."""
         from qgis.core import QgsProject, QgsVectorLayer
 
         layer = QgsVectorLayer(path, name, "ogr")
         if not layer.isValid():
             return None
-        QgsProject.instance().addMapLayer(layer)
+        if layer.isSpatial():
+            place_vector(_PlacingBackend(), layer)
+        else:
+            QgsProject.instance().addMapLayer(layer)
         return layer
 
 

@@ -5,6 +5,19 @@ l'extension du fichier, demande à QGIS d'ouvrir la couche en lecture seule, pui
 rend son id, son SCR et si QGIS la reprojette. Le fichier n'est jamais modifié et
 la couche garde son SCR : la reprojection est celle de QGIS (AD-19).
 
+Une couche de polygones ne se pose pas en tête de l'arbre, où son aplat cacherait la
+carte (bogue 3 du backlog) : elle est insérée juste au-dessus de la première couche dessinée
+qui n'est ni de points, ni de lignes, ni sans géométrie (`surface_slot`), donc au-dessus des
+rasters et des autres surfaces mais sous les lignes et les points, dans le groupe de cette
+couche ; une surface déjà posée au-dessus de points ou de lignes (projet d'avant, choix de
+l'utilisateur) n'y fait pas monter la nouvelle (bogue 7). Si le fichier n'apporte pas son propre style, le symbole par
+défaut de QGIS est éclairci (`soft_fill`) : même teinte, remplissage à 25 % d'opacité,
+contour opaque. C'est un rendu initial, comme le symbole au hasard que QGIS pose
+déjà : le noyau le remplace quand il dicte `layer.set_style` ou `layer.arrange`. Les
+couches de points, de lignes, les tableaux et les rasters se posent en tête, comme avant.
+La même règle (`place_vector`) range les sorties de polygones d'une analyse et les GeoJSON
+écrits par le noyau (bogue 7 du backlog).
+
 Le travail avance par un ordonnanceur (par défaut `QTimer.singleShot`), jamais par
 une attente. L'accès à QGIS passe par un « fond » injectable : `QgisBackend` est
 le seul endroit qui importe `qgis.core`, les tests mettent une doublure.
@@ -38,6 +51,49 @@ ONE_INPUT = "layer.one_input"
 CRS_CONFLICT = "layer.crs_conflict"
 CANCELLED = "qgis.cancelled"
 CRS_FORMAT = re.compile(r"^EPSG:[0-9]+$")
+
+# Genres de couche dessinée que la nouvelle surface laisse au-dessus d'elle.
+ABOVE_SURFACES = ("point", "line", "none")
+SOFT_FILL_ALPHA = 64  # remplissage à 25 % d'opacité : la carte se voit au travers
+SOFT_STROKE_MM = 0.5
+
+
+def surface_slot(kinds):
+    """Rang où insérer une couche de polygones parmi les couches de l'arbre, de haut en bas.
+
+    `kinds` donne le genre de chaque couche (`point`, `line`, `none` pour un tableau sans
+    géométrie ou une couche non dessinée, `polygon`, `raster`, `other`). Rend l'index de la
+    première couche qui n'est ni de points, ni de lignes, ni sans géométrie : la nouvelle couche
+    se pose juste au-dessus. Une surface posée au-dessus d'une couche de points ou de lignes
+    (projet d'avant, choix de l'utilisateur) est passée : elle ne fait pas monter la nouvelle
+    au-dessus des points et des lignes (bogue 7) ; un raster en tête reste, lui, une référence,
+    sinon la nouvelle passerait dessous, invisible. Rend `len(kinds)` s'il n'y en a aucune :
+    elle va alors en bas."""
+    lowest = max((i for i, kind in enumerate(kinds) if kind in ("point", "line")), default=-1)
+    for index, kind in enumerate(kinds):
+        if kind in ABOVE_SURFACES or (kind == "polygon" and index < lowest):
+            continue
+        return index
+    return len(kinds)
+
+
+def soft_fill(rgba):
+    """Couleurs d'un remplissage qui laisse voir la carte, tirées de la couleur `(r, g, b, a)`
+    du symbole par défaut : `(remplissage, contour)`, même teinte, remplissage à
+    `SOFT_FILL_ALPHA`, contour opaque."""
+    r, g, b = rgba[0], rgba[1], rgba[2]
+    return (r, g, b, SOFT_FILL_ALPHA), (r, g, b, 255)
+
+
+def place_vector(backend, layer):
+    """Ajoute au projet une couche vecteur à géométrie et rend son id : une couche de polygones
+    est éclaircie (`soften`) et rangée avec les surfaces (`add_surface`), toute autre se pose en
+    tête (`add`). Règle du bogue 3, partagée avec les sorties d'analyse (`analysis.py`) et les
+    GeoJSON du noyau (`vector_output.py`) depuis le bogue 7. Un tableau n'y passe pas."""
+    if backend.is_polygon(layer):
+        backend.soften(layer)
+        return backend.add_surface(layer)
+    return backend.add(layer)
 
 
 class QgisBackend:
@@ -116,6 +172,82 @@ class QgisBackend:
 
         QgsProject.instance().addMapLayer(layer)
         return layer.id()
+
+    def is_polygon(self, layer):
+        from qgis.core import Qgis
+
+        return layer.geometryType() == Qgis.GeometryType.Polygon
+
+    @staticmethod
+    def _kind(node):
+        """Genre de la couche du nœud ; une couche décochée ou absente n'est pas dessinée et
+        compte comme un tableau (`none`) : la nouvelle surface passe sous elle."""
+        from qgis.core import Qgis, QgsVectorLayer
+
+        layer = node.layer()
+        if layer is None or not node.isVisible():
+            return "none"
+        if not isinstance(layer, QgsVectorLayer):
+            return "raster" if layer.type() == Qgis.LayerType.Raster else "other"
+        return {
+            Qgis.GeometryType.Point: "point",
+            Qgis.GeometryType.Line: "line",
+            Qgis.GeometryType.Polygon: "polygon",
+            Qgis.GeometryType.Null: "none",
+            Qgis.GeometryType.Unknown: "none",
+        }.get(layer.geometryType(), "other")
+
+    def add_surface(self, layer):
+        """Ajoute la couche juste au-dessus de la première surface ou du premier raster de l'arbre
+        (`surface_slot`),
+        dans le groupe de celle-ci ; en bas de la racine s'il n'y en a aucune."""
+        from qgis.core import QgsLayerTree, QgsProject
+
+        project = QgsProject.instance()
+        root = project.layerTreeRoot()
+        nodes = root.findLayers()
+        slot = surface_slot([self._kind(node) for node in nodes])
+        project.addMapLayer(layer, False)  # pas d'insertion automatique en tête
+        if slot < len(nodes):
+            below = nodes[slot]
+            parent = below.parent()
+            index = next(
+                i for i, child in enumerate(parent.children())
+                if QgsLayerTree.isLayer(child) and child.layerId() == below.layerId()
+            )
+            parent.insertLayer(index, layer)
+        else:
+            root.insertLayer(len(root.children()), layer)
+        return layer.id()
+
+    def soften(self, layer):
+        """Éclaircit le symbole par défaut de QGIS ; un style propre au fichier (style par défaut
+        d'un GeoPackage, `.qml` à côté) est gardé tel quel. Rend vrai si le symbole a changé.
+        Un symbole par défaut d'une autre forme qu'un remplissage simple (dégradé, motif,
+        plusieurs couches de symbole, réglés dans les préférences de QGIS) n'est pas retouché
+        couche par couche : tout le symbole passe à la même opacité."""
+        from qgis.core import Qgis, QgsSimpleFillSymbolLayer, QgsSingleSymbolRenderer
+        from qgis.PyQt.QtGui import QColor
+
+        _message, own_style = layer.loadDefaultStyle()
+        renderer = layer.renderer()
+        if own_style or not isinstance(renderer, QgsSingleSymbolRenderer):
+            return False
+        symbol = renderer.symbol()
+        if symbol is None or symbol.symbolLayerCount() == 0:
+            return False
+        color = symbol.color()
+        fill, stroke = soft_fill((color.red(), color.green(), color.blue(), color.alpha()))
+        fill_layer = symbol.symbolLayer(0)
+        if symbol.symbolLayerCount() == 1 and isinstance(fill_layer, QgsSimpleFillSymbolLayer):
+            fill_layer.setFillColor(QColor(*fill))
+            fill_layer.setStrokeColor(QColor(*stroke))
+            fill_layer.setStrokeWidth(SOFT_STROKE_MM)
+            fill_layer.setStrokeWidthUnit(Qgis.RenderUnit.Millimeters)
+        else:
+            symbol.setOpacity(SOFT_FILL_ALPHA / 255)
+        layer.triggerRepaint()
+        return True
 
     def name_of(self, layer):
         return layer.name()
@@ -197,7 +329,8 @@ class LayerAddGesture:
             raise GestureError(CANCELLED, "Geste annulé.")
         source_crs = "" if is_table else self._resolve_crs(layer)  # un tableau n'a pas de SCR
         project_crs = backend.project_crs()
-        layer_id = backend.add(layer)
+        # Une surface se range avec les surfaces et laisse voir la carte (bogue 3).
+        layer_id = backend.add(layer) if is_table else place_vector(backend, layer)
         return {
             "kind": "vector",
             "layer_id": layer_id,
