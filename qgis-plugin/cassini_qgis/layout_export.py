@@ -35,7 +35,11 @@ arguments d'avant ; le résultat ne change jamais.
 
 Lisibilité (2026-11-07). La grille est portée par une seconde carte, sans fond ni couche, posée sur
 la première : une couche en mode de fusion fait rastériser la carte, et QGIS couperait les
-étiquettes qui dépassent du cadre. Étiquettes à gauche (Y seuls) et en bas (X seuls). La flèche du
+étiquettes qui dépassent du cadre. Étiquettes à gauche (Y seuls) et en bas (X seuls). Un pas trop
+fin pour la page (2026-12-03, `grid_readability`) est gardé, toutes ses lignes aussi, mais seule
+une ligne sur N (1, 2, 5, 10…) porte sa coordonnée, par une seconde grille sans trait au pas × N,
+pour que deux étiquettes ne se touchent pas ; sous 5 mm d'écart, le trait passe en gris fin ;
+`warnings` dit ce qui a été adapté. Un pas raisonnable donne la grille d'avant. La flèche du
 nord est dans le coin haut droit de la carte ; la légende tient la colonne de droite, en une, deux
 ou trois colonnes, puis en plus petit, puis chaque couche repliée sur une ligne, un symbole présent
 dans le cadre suivi de son nom (`fit_legend`, 2026-12-03) : elle ne déborde jamais de la page. Elle
@@ -146,6 +150,67 @@ def check_grid_density(frame, interval):
                 "Carroyage trop serré : plus de %d lignes par axe sur la carte ; choisissez un intervalle plus grand."
                 % MAX_GRID_LINES
             )
+
+
+# Lisibilité d'un carroyage serré (bogue 2 du backlog, 2026-12-03). Le pas demandé est toujours
+# gardé ; sous `LIGHT_GRID_SPACING_MM` d'écart entre deux lignes sur la page, le trait passe en
+# gris fin pour ne pas masquer la carte.
+LIGHT_GRID_SPACING_MM = 5.0
+LIGHT_GRID_WIDTH_MM = 0.1
+LIGHT_GRID_COLOR = (90, 90, 90, 170)  # rouge, vert, bleu, opacité
+# Largeur d'un chiffre en fraction de la taille de police (Helvetica et Arial : 0,556 em), et
+# place laissée entre deux étiquettes voisines, en mm.
+DIGIT_EM = 0.556
+LABEL_GAP_MM = 1.5
+POINT_MM = 25.4 / 72.0
+GRID_WARNING = (
+    "Carroyage serré pour cette carte (une ligne tous les %s mm sur la page) : le pas demandé est "
+    "gardé, mais %s."
+)
+
+
+def _label_steps():
+    """1, 2, 5, 10, 20, 50, 100… : une ligne étiquetée sur autant, pour des valeurs rondes."""
+    magnitude = 1
+    while True:
+        for factor in (1, 2, 5):
+            yield factor * magnitude
+        magnitude *= 10
+
+
+def grid_readability(frame, interval, map_size, font_points, decimals):
+    """Rend `(label_step, light, spacing_mm)` pour une grille au pas `interval` sur le cadre
+    `frame` (xmin, ymin, xmax, ymax, dans le système de la grille), dessinée dans une carte de
+    `map_size` (largeur, hauteur) mm et étiquetée en `font_points` points avec `decimals`
+    décimales. `spacing_mm` : écart entre deux lignes sur la page, le plus petit des deux axes ;
+    `label_step` : seule une ligne sur `label_step` porte sa coordonnée, le premier de 1, 2, 5,
+    10, 20… qui écarte assez deux étiquettes voisines pour qu'elles ne se touchent pas — en bas,
+    les X côte à côte (leur largeur) ; à gauche, les Y l'une sous l'autre (leur hauteur) ;
+    `light` : trait allégé. Les lignes restent toutes au pas demandé."""
+    width, height = frame[2] - frame[0], frame[3] - frame[1]
+    spacing_x = interval / width * map_size[0] if width > 0 else math.inf
+    spacing_y = interval / height * map_size[1] if height > 0 else math.inf
+    # Étiquette X la plus large : une abscisse des bords du cadre, écrite avec `decimals` décimales.
+    chars = max(len("%.*f" % (decimals, v)) for v in (frame[0], frame[2]))
+    text = font_points * POINT_MM
+    need_x = chars * DIGIT_EM * text + LABEL_GAP_MM
+    need_y = text + LABEL_GAP_MM
+    step = next(s for s in _label_steps() if s * spacing_x >= need_x and s * spacing_y >= need_y)
+    spacing = min(spacing_x, spacing_y)
+    return step, spacing < LIGHT_GRID_SPACING_MM, spacing
+
+
+def grid_warning(label_step, light, spacing_mm):
+    """Avertissement du résultat quand la grille a été adaptée ; None si elle ne l'a pas été."""
+    changes = []
+    if label_step > 1:
+        changes.append("seule une ligne sur %d porte sa coordonnée" % label_step)
+    if light:
+        changes.append("le trait est allégé")
+    if not changes:
+        return None
+    spacing = ("%.1f" % spacing_mm).replace(".", ",")
+    return GRID_WARNING % (spacing, " et ".join(changes))
 
 
 # Police des textes de la carte, si elle est installée ; sinon celle de QGIS par défaut. Aucune
@@ -725,36 +790,62 @@ class LayoutBackend(QgisBackend):
             place(grid_map, 10, 22, 200, 160)
             grid_map.setExtent(carte.extent())
             grid_map.empty_layer = empty_layer  # tenue en vie jusqu'à l'export
-            map_grid = QgsLayoutItemMapGrid("Carroyage", grid_map)
-            map_grid.setCrs(grid_crs)
-            map_grid.setIntervalX(grid["interval"])
-            map_grid.setIntervalY(grid["interval"])
-            map_grid.setStyle(QgsLayoutItemMapGrid.GridStyle.Solid)
-            if grid.get("mgrs"):
-                # Les deux chiffres du kilomètre ; à 100 km, toujours 00 : pas d'étiquette.
-                map_grid.setAnnotationEnabled(grid["interval"] < 100000.0 and not dense)
-                map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.CustomFormat)
-                map_grid.setAnnotationExpression(MGRS_LABEL_EXPRESSION)
-            else:
-                map_grid.setAnnotationEnabled(True)
-                map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.Decimal)
-                map_grid.setAnnotationPrecision(_decimals(grid["interval"]))
-            # Étiquettes à gauche et en bas seulement : à droite, elles mordraient sur la légende,
-            # en haut sur le titre. Un seul axe par bord (Y à gauche, X en bas) : sur une grille
-            # inclinée, les deux se superposeraient dans les coins.
-            for side in (QgsLayoutItemMapGrid.BorderSide.Right, QgsLayoutItemMapGrid.BorderSide.Top):
-                map_grid.setAnnotationDisplay(QgsLayoutItemMapGrid.DisplayMode.HideAll, side)
-            map_grid.setAnnotationDisplay(
-                QgsLayoutItemMapGrid.DisplayMode.LatitudeOnly, QgsLayoutItemMapGrid.BorderSide.Left
+            # Pas trop fin pour la page (bogue 2 du backlog) : toutes les lignes restent au pas
+            # demandé, en trait gris fin, et seule une ligne sur `label_step` porte sa coordonnée,
+            # par une seconde grille sans ligne au pas × `label_step` ; le résultat le dit.
+            mgrs = grid.get("mgrs")
+            decimals = _decimals(grid["interval"])
+            label_step, light, spacing = grid_readability(
+                in_grid, grid["interval"], (200 * fx, 160 * fy), points(6), decimals
             )
-            map_grid.setAnnotationDisplay(
-                QgsLayoutItemMapGrid.DisplayMode.LongitudeOnly, QgsLayoutItemMapGrid.BorderSide.Bottom
-            )
-            grid_format = with_family(map_grid.annotationTextFormat(), family)
-            grid_format.setSize(points(6))
-            map_grid.setAnnotationTextFormat(grid_format)
-            grid_map.grids().addGrid(map_grid)
-            map_grid.setEnabled(True)
+            if mgrs:
+                label_step = 1  # le MGRS garde sa règle : aucune étiquette au-delà de 60 lignes
+            notice = grid_warning(label_step, light, spacing)
+            if notice is not None:
+                warnings.append(notice)
+
+            def add_grid(name, interval, lines, annotated):
+                map_grid = QgsLayoutItemMapGrid(name, grid_map)
+                map_grid.setCrs(grid_crs)
+                map_grid.setIntervalX(interval)
+                map_grid.setIntervalY(interval)
+                map_grid.setStyle(
+                    QgsLayoutItemMapGrid.GridStyle.Solid
+                    if lines
+                    else QgsLayoutItemMapGrid.GridStyle.FrameAnnotationsOnly
+                )
+                if lines and light:
+                    map_grid.setGridLineWidth(LIGHT_GRID_WIDTH_MM)
+                    map_grid.setGridLineColor(QColor(*LIGHT_GRID_COLOR))
+                if mgrs:
+                    # Les deux chiffres du kilomètre ; à 100 km, toujours 00 : pas d'étiquette.
+                    map_grid.setAnnotationEnabled(annotated and grid["interval"] < 100000.0 and not dense)
+                    map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.CustomFormat)
+                    map_grid.setAnnotationExpression(MGRS_LABEL_EXPRESSION)
+                else:
+                    map_grid.setAnnotationEnabled(annotated)
+                    map_grid.setAnnotationFormat(QgsLayoutItemMapGrid.AnnotationFormat.Decimal)
+                    map_grid.setAnnotationPrecision(decimals)
+                # Étiquettes à gauche et en bas seulement : à droite, elles mordraient sur la
+                # légende, en haut sur le titre. Un seul axe par bord (Y à gauche, X en bas) : sur
+                # une grille inclinée, les deux se superposeraient dans les coins.
+                for side in (QgsLayoutItemMapGrid.BorderSide.Right, QgsLayoutItemMapGrid.BorderSide.Top):
+                    map_grid.setAnnotationDisplay(QgsLayoutItemMapGrid.DisplayMode.HideAll, side)
+                map_grid.setAnnotationDisplay(
+                    QgsLayoutItemMapGrid.DisplayMode.LatitudeOnly, QgsLayoutItemMapGrid.BorderSide.Left
+                )
+                map_grid.setAnnotationDisplay(
+                    QgsLayoutItemMapGrid.DisplayMode.LongitudeOnly, QgsLayoutItemMapGrid.BorderSide.Bottom
+                )
+                grid_format = with_family(map_grid.annotationTextFormat(), family)
+                grid_format.setSize(points(6))
+                map_grid.setAnnotationTextFormat(grid_format)
+                grid_map.grids().addGrid(map_grid)
+                map_grid.setEnabled(True)
+
+            add_grid("Carroyage", grid["interval"], True, label_step == 1)
+            if label_step > 1:
+                add_grid("Carroyage, étiquettes", grid["interval"] * label_step, False, True)
 
         title_label = label(title, 10, 6, 277, 14, 18, bold=True)
         header_label = label(header, 10, 0.8, 277, 4.8, 7, centered=True) if header else None

@@ -493,7 +493,9 @@ Recette manuelle de `layout.export_pdf` [ticket 12] (jeu `../donnees-test-cassin
    "unit": "km"}}` trace un carroyage UTM 31 N au kilomètre (étiquettes en décimal),
    `{"kind": "degrees", "interval": {"value": 0.01, "unit": "deg"}}` un
    graticule WGS84 de 0,01° (`gon` accepté, 1 gon = 0,9°). Les étiquettes sont en décimal,
-   à gauche et en bas de la carte. Un `epsg` inconnu de QGIS donne `data.unknown_crs`, un
+   à gauche et en bas de la carte. Un pas trop fin pour la carte (1 km sur 60 km en A4) garde
+   toutes ses lignes, en trait gris fin, mais seule une ligne sur N (2, 5, 10…) porte sa
+   coordonnée, et le résultat porte un avertissement (`warnings`) qui le dit. Un `epsg` inconnu de QGIS donne `data.unknown_crs`, un
    système géographique en `projected` ou plus de 200 lignes par axe sur la carte
    `layout.bad_params`, sans fichier. Sans ces paramètres, le PDF reste une A4 paysage sans
    grille, et un journal d'avant rejoue à l'identique.

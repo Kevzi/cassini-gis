@@ -602,6 +602,49 @@ class LayoutExportTest(unittest.TestCase):
             [0, 2, 1, 2, 6],
         )
 
+    def test_fine_grid_keeps_its_lines_but_labels_one_in_n(self):
+        # Bogue 2 : UTM 31N, carte de 75 × 60 km dans 200 × 160 mm, pas de 1 km : 2,7 mm entre
+        # deux lignes. Avant : chaque ligne étiquetée (pas 1), trait d'origine.
+        frame = (480000.0, 4800000.0, 555000.0, 4860000.0)
+        step, light, spacing = layout_export.grid_readability(frame, 1000.0, (200.0, 160.0), 6, 0)
+        self.assertEqual(step, 5)
+        self.assertTrue(light)
+        self.assertAlmostEqual(spacing, 1000.0 / 75000.0 * 200.0)
+        warning = layout_export.grid_warning(step, light, spacing)
+        self.assertIn("2,7 mm", warning)
+        self.assertIn("une ligne sur 5", warning)
+        self.assertIn("trait est allégé", warning)
+        # Étiquettes sur des valeurs rondes : 1, 2, 5, 10, 20…
+        self.assertEqual(layout_export.grid_readability(frame, 250.0, (200.0, 160.0), 6, 0)[0], 20)
+
+    def test_reasonable_grid_is_left_as_before(self):
+        frame = (480000.0, 4800000.0, 555000.0, 4860000.0)
+        for interval in (10000.0, 5000.0):
+            step, light, spacing = layout_export.grid_readability(frame, interval, (200.0, 160.0), 6, 0)
+            self.assertEqual((step, light), (1, False))
+            self.assertIsNone(layout_export.grid_warning(step, light, spacing))
+        # A3 paysage (carte de 283 × 226 mm, police de 8 points), 1 km sur 23,3 × 18,65 km : 12 mm
+        # entre deux lignes, assez pour des abscisses de six chiffres ; la grille d'avant (le cas
+        # de probe_layout_export.py).
+        a3 = (640000.0, 6840000.0, 663300.0, 6858650.0)
+        step, light, spacing = layout_export.grid_readability(a3, 1000.0, (282.8, 226.3), 8, 0)
+        self.assertEqual((step, light), (1, False))
+        self.assertIsNone(layout_export.grid_warning(step, light, spacing))
+        # Écart suffisant pour les étiquettes, mais trait serré : allégé seul.
+        self.assertEqual(
+            layout_export.grid_warning(1, True, 4.2),
+            "Carroyage serré pour cette carte (une ligne tous les 4,2 mm sur la page) : le pas "
+            "demandé est gardé, mais le trait est allégé.",
+        )
+
+    def test_fine_graticule_labels_multiples_of_its_interval(self):
+        # 0,01° sur un cadre de 0,74° × 0,54° : 2,7 mm entre deux lignes, étiquettes à 2 décimales.
+        frame = (2.76, 43.33, 3.50, 43.87)
+        step, light, _ = layout_export.grid_readability(frame, 0.01, (200.0, 160.0), 6, 2)
+        self.assertEqual((step, light), (5, True))
+        # Cadre plat (un côté nul) : l'autre axe décide, sans division par zéro.
+        self.assertEqual(layout_export.grid_readability((0.0, 0.0, 0.0, 60.0), 10.0, (200.0, 160.0), 6, 0)[0], 1)
+
     def test_expected_items_are_the_five_plus_title(self):
         self.assertEqual(
             set(layout_export.EXPECTED_ITEMS),

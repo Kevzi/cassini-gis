@@ -1468,3 +1468,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `.github/workflows/recette.yml`
   summary: Un test de `cli/tests/end_to_end.rs`, `agent_models_lists_two_models_and_an_unknown_choice_is_refused`, a échoué une fois en CI (« serve a échoué », commit `87cb463`) sans échouer sur le même code juste après (`1b81726`, `1d45416`) ni en 120 exécutions locales.
   evidence: Instable, cause inconnue. Le message d'assertion montre maintenant le code de sortie et la sortie d'erreur de `serve` (commit `1d45416`) : si cela revient, la cause sera dans le journal de la recette. Même jour : l'étape « Dépendances système de Tauri v2 » du job Rust est restée bloquée 45 minutes avant d'être relancée à la main.
+
+## Deferred from: bogue 2 du backlog (carroyage lisible, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-le-carroyage-du-pdf-est-illisible-quand-son-pas-est-trop-fin-plan.md`
+  summary: Un journal écrit avant le correctif du carroyage serré (export dont la grille a moins d'environ 5 mm d'écart sur la page, ou des étiquettes trop serrées) diverge au rejeu (`replay.diverged`), car le geste rend désormais un avertissement dans `warnings` ; la doc du champ `warnings` de `LayoutExportPdfOutput` ne cite encore que l'entrée 7.9.
+  evidence: (high, non corrigé) Ajouter `warnings` à `LATE_FIELDS` ne convient pas : le champ est omis quand il est vide, donc « absent » veut d'ordinaire dire « aucun avertissement » ; un avertissement nouveau au rejeu passerait inaperçu, et une ligne qui portait déjà un avertissement 7.9 divergerait quand même. À trancher par le propriétaire : accepter la divergence des journaux d'avant (produit non publié), ou une règle de rejeu propre aux avertissements (par exemple ne pas comparer `warnings`), relue en `thorough`.
