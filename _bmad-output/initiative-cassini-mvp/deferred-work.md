@@ -1486,3 +1486,10 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-en-a4-portrait-la-carte-n-occupe-qu-une-petite-part-de-la-page-plan.md`
   summary: Un journal écrit avant le gabarit portrait, pour un export en `orientation: portrait` avec un carroyage serré, peut diverger au rejeu (`replay.diverged`) : la carte a changé de taille (190 × 190 mm au lieu de 141 × 226 mm en A4), donc `grid_readability` peut garder un autre pas d'étiquettes et `warnings` changer.
   evidence: Les clés du résultat ne changent pas ; seul `warnings` peut différer, comme au bogue 2 (même décision à prendre par le propriétaire). Le paysage n'est pas touché (rendus PNG A4 et A3 identiques à l'octet près à ceux d'avant).
+
+## Deferred from: bogue 10 du backlog (détails de la légende du PDF, 2026-12-03)
+
+- source_plan: `_bmad-output/backlog/bug-la-legende-du-pdf-garde-des-details-illisibles-plan.md`
+  summary: Sur une page d'atlas, une couche repliée sur une seule classe sort de la légende quand cette classe est absente de la page, même si d'autres classes de la couche y sont dessinées ; une image RVB (repliée sur son seul nom, sans nœud) n'y figure jamais.
+  evidence: Le filtre de la légende sur la carte, remis pour l'atlas, travaille sur les nœuds gardés par le repli (un seul par couche, choisi sur l'emprise de départ). Un choix de nœud par page demanderait une légende recalculée à chaque page, que l'algorithme d'atlas de QGIS (qui copie la mise en page) ne permet pas depuis l'extension ; à trancher avec le propriétaire (atlas non replié, nœud d'image dédié).
+

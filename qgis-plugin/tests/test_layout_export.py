@@ -1227,5 +1227,18 @@ class SourcesFitTest(unittest.TestCase):
         self.assertEqual(wrap("tres-long-mot x", 3, len), ["tres-long-mot", "x"])
 
 
+class RampDecimalsTest(unittest.TestCase):
+    """Bogue 10 : les bornes d'une rampe s'écrivent avec deux chiffres significatifs sur l'écart."""
+
+    def test_ramp_decimals(self):
+        d = layout_export.ramp_decimals
+        self.assertEqual(d(-29.654203, 1326.349731), 0)  # MNT : « 1 326 »
+        self.assertEqual(d(0, 25), 0)
+        self.assertEqual(d(0, 1), 1)
+        self.assertEqual(d(0.12, 0.85), 2)
+        self.assertEqual(d(0, 0.00001), 4)  # au plus 4
+        self.assertEqual(d(5, 5), 0)  # rampe plate
+
+
 if __name__ == "__main__":
     unittest.main()

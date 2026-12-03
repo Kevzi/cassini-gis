@@ -27,7 +27,8 @@ Exports par les vrais gestes, chacun relevé juste avant (légende, grilles) et 
 
 Chaque contrôle porte le numéro du bogue qu'il garde :
 
-- [bogue 1] légende : chaque couche dessinée y a au moins un symbole ; aucun tableau ; aucun nom
+- [bogue 1] légende : chaque couche dessinée y a au moins un symbole (sauf une image RVB repliée,
+  bogue 10) ; aucun tableau ; aucun nom
   de fichier de sortie, chacune nommée « Résultat de l'étape N » ;
 - [bogue 2] carroyage serré (UTM 1 km, graticule 0,01°) : la grille étiquetée laisse au moins
   `MIN_LABEL_GAP_MM` entre deux étiquettes sur la page, et des lignes à moins de 5 mm sont en
@@ -47,7 +48,10 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   chiffrées et distinctes, sans chevaucher la carte, la légende, les textes (sources, encart des
   carrés MGRS) ni la bande des étiquettes du carroyage sous la carte ;
 - [bogue 9] la ligne des sources de chaque export et de l'atlas tient dans son cadre (texte
-  renvoyé à la ligne comme QGIS le dessine), cadre entier sur la page.
+  renvoyé à la ligne comme QGIS le dessine), cadre entier sur la page ;
+- [bogue 10] légende repliée : l'image RVB sans carré d'une seule bande, les bornes de la rampe
+  du MNT arrondies (deux décimales au plus pour son écart de 1 355 m) ; chaque page d'atlas ne cite que les couches qu'elle
+  dessine (un objet dans le cadre de la page pour une couche vecteur).
 
 Chaque PDF est rendu en PNG à côté (GDAL, 60 dpi, une image par page) : les regarder fait partie
 de la vérification (CLAUDE.md §8, « PDF vérifié »). Termine par `RÉSULTAT : OK` ou
@@ -76,10 +80,12 @@ from qgis.core import (  # noqa: E402
     Qgis,
     QgsApplication,
     QgsCategorizedSymbolRenderer,
+    QgsColorRampLegendNode,
     QgsCoordinateReferenceSystem,
     QgsCoordinateTransform,
     QgsCoordinateTransformContext,
     QgsFeature,
+    QgsFeatureRequest,
     QgsFillSymbol,
     QgsGeometry,
     QgsLayout,
@@ -109,7 +115,7 @@ from qgis.core import (  # noqa: E402
     QgsVectorLayerSimpleLabeling,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer  # noqa: E402
+from qgis.PyQt.QtCore import QCoreApplication, QLocale, Qt, QTimer  # noqa: E402
 
 app = QgsApplication([], False)
 QgsApplication.initQgis()
@@ -152,16 +158,41 @@ def _rect(item):
     return (pos.x(), pos.y(), size.width(), size.height())
 
 
+def is_rgb(layer):
+    return isinstance(layer, QgsRasterLayer) and layer.renderer() is not None and (
+        layer.renderer().type() == "multibandcolor")
+
+
+def ramp_bounds(layer):
+    """Bornes de la rampe d'un raster gris ou pseudo-couleur, lues sur son rendu."""
+    renderer = layer.renderer() if isinstance(layer, QgsRasterLayer) else None
+    if renderer is None:
+        return None
+    if renderer.type() == "singlebandgray" and renderer.contrastEnhancement() is not None:
+        return renderer.contrastEnhancement().minimumValue(), renderer.contrastEnhancement().maximumValue()
+    if renderer.type() == "singlebandpseudocolor":
+        return renderer.classificationMin(), renderer.classificationMax()
+    return None
+
+
 def _legend_rows(legend):
     model = legend.model()
     rows = []
     for node in model.rootGroup().findLayers():
         shown = model.layerLegendNodes(node)
+        ramps = []
+        for n in shown:
+            bounds = ramp_bounds(node.layer()) if isinstance(
+                n, QgsColorRampLegendNode) else None
+            if bounds is not None:
+                settings = n.settings()  # tenu : le format appartient à ces réglages
+                ramps += [settings.numericFormat().formatDouble(v, QgsNumericFormatContext()) for v in bounds]
         rows.append({
             "layer": node.layer(),
             "name": node.name(),
             "symbols": len([n for n in shown if not isinstance(n, QgsSimpleLegendNode)]),
             "texts": [str(n.data(Qt.ItemDataRole.DisplayRole) or "") for n in shown],
+            "ramps": ramps,
         })
     return rows
 
@@ -457,7 +488,7 @@ def check_legend(label, rows):
         if isinstance(layer, QgsVectorLayer) and not layer.isSpatial():
             faults.append("tableau %s" % layer.name())
             continue
-        if row["symbols"] < 1:
+        if row["symbols"] < 1 and not is_rgb(layer):
             faults.append("sans symbole : %s" % row["name"])
         for text in [row["name"]] + row["texts"]:
             if TECHNICAL.match(text):
@@ -466,12 +497,21 @@ def check_legend(label, rows):
             wanted = "Résultat de l'étape %s" % layer.name().split("-", 1)[0]
             if wanted not in [row["name"]] + row["texts"]:
                 faults.append("sortie mal nommée : %s" % row["name"])
-    shown = sorted(row["layer"].id() for row in rows)
-    missing = [project.mapLayer(i).name() for i in state["spatial"] if i not in shown]
+    # Par nom : un raster à rampe arrondie est dessiné par un clone (bogue 10), d'un autre id.
+    shown = {row["layer"].name() for row in rows}
+    missing = [project.mapLayer(i).name() for i in state["spatial"] if project.mapLayer(i).name() not in shown]
     if missing:
         faults.append("absentes de la légende : %s" % missing)
     check(1, "%s : légende, un symbole par couche, ni tableau ni nom de fichier de sortie (%d lignes)"
           % (label, len(rows)), not faults, faults[:8])
+    images = [row for row in rows if is_rgb(row["layer"])]
+    check(10, "%s : image RVB sans carré d'une seule bande (%d)" % (label, len(images)),
+          images and all(row["symbols"] == 0 for row in images),
+          [(row["name"], row["texts"]) for row in images])
+    ramps = [text for row in rows for text in row["ramps"]]
+    point = QLocale().decimalPoint()  # le séparateur des milliers ne compte pas
+    long = [text for text in ramps if point in text and len(text.rsplit(point, 1)[1]) > 2]
+    check(10, "%s : bornes de rampe arrondies %s" % (label, ramps), ramps and not long, long)
 
 
 def label_gaps(row):
@@ -671,6 +711,7 @@ def check_atlas_pages():
             margin = min(gaps[0], gaps[1]) >= 0.1 * w - 1e-6 and min(gaps[2], gaps[3]) >= 0.1 * h - 1e-6
             share = max(w / extent.width(), h / extent.height())
             check(4, "atlas « %s » : marge d'au moins 10 %% de chaque côté" % nom, margin, [round(g) for g in gaps])
+            check_atlas_legend(nom, mounted.layout, extent)
             check(4, "atlas « %s » : l'entité occupe au plus 75 %% du cadre (%.0f %%)" % (nom, share * 100),
                   share <= 0.75)
             metres = scalebar.unitsPerSegment() * scalebar.numberOfSegments() * QgsUnitTypes.fromUnitToUnitFactor(
@@ -682,6 +723,23 @@ def check_atlas_pages():
         state["atlas_pages"] = mounted.page_count
     finally:
         mounted.remove()
+
+
+def check_atlas_legend(nom, layout, extent):
+    """Bogue 10 : la légende de la page ne cite que des couches que la page dessine."""
+    legend = [i for i in layout.items() if isinstance(i, QgsLayoutItemLegend)][0]
+    layout_export.settle_legend_filter(layout, legend)
+    # Une couche que le filtre de la page a vidée de ses nœuds n'est pas dessinée dans la légende.
+    rows = [row for row in _legend_rows(legend) if row["texts"]]
+    absent = []
+    for row in rows:
+        layer = row["layer"]
+        if isinstance(layer, QgsVectorLayer):
+            request = QgsFeatureRequest().setFilterRect(extent).setNoAttributes().setLimit(1)
+            if next(layer.getFeatures(request), None) is None:
+                absent.append(row["name"])
+    check(10, "atlas « %s » : légende de %d couches, toutes dessinées sur la page" % (nom, len(rows)),
+          rows and not absent and len(rows) < len(state["spatial"]), absent)
 
 
 def page_count(path):
@@ -772,6 +830,10 @@ def run_atlas():
             check(4, "atlas : le geste écrit un PDF d'une page par site (%s pages)" % count,
                   error is None and count == len(SITES), error and (error.code, error.message))
             state["atlas_done"] = True
+            dem = project.mapLayersByName("mnt-25m")[0]
+            places = dem.renderer().legendSettings().numericFormat().numberDecimalPlaces()
+            check(10, "atlas : la rampe du MNT du projet retrouve ses réglages (%d décimales)" % places,
+                  places == state["dem_places"])
             if count:
                 pdfs.append(out)
                 print("PDF atlas : %s" % out)
@@ -814,6 +876,9 @@ def loaded():
                       ("geojson", "le GeoJSON du noyau d'un plan précédent")):
         if state.get(key) is not None:
             check_added_surface(state[key], 7, what)
+    # Réglages de la rampe du MNT du projet, avant tout montage d'atlas (bogue 10).
+    state["dem_places"] = project.mapLayersByName("mnt-25m")[0].renderer().legendSettings().numericFormat(
+    ).numberDecimalPlaces()
     state["spatial"] = sorted(layer.id() for layer in layers
                               if not (isinstance(layer, QgsVectorLayer) and not layer.isSpatial()))
     run(0)

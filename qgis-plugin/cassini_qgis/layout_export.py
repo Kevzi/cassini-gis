@@ -399,6 +399,15 @@ def legend_content_size(layout, legend):
     return size.width(), size.height()
 
 
+def is_color_image(layer):
+    """Vrai pour un raster dessiné en couleurs par ses bandes (RVB)."""
+    from qgis.core import QgsRasterLayer
+
+    return isinstance(layer, QgsRasterLayer) and layer.renderer() is not None and (
+        layer.renderer().type() == "multibandcolor"
+    )
+
+
 def collapse_legend(legend):
     """Chaque couche de la légende réduite à une ligne : un symbole suivi du nom de la couche.
 
@@ -408,7 +417,8 @@ def collapse_legend(legend):
     caché, comme pour une couche stylée en une ligne (`apply_legend_labels`, relevé sous QGIS 3.44).
     Seul un symbole (`QgsSymbolLegendNode`, `QgsRasterSymbolLegendNode`) écrit son libellé :
     derrière une rampe de couleurs (qui n'écrit que ses bornes) ou une image, la couche garde son
-    titre visible. Une couche sans aucun symbole garde son seul titre, visible. Le filtre sur la
+    titre visible. Une couche sans aucun symbole, ou une image en couleurs (RVB, dont le premier
+    nœud n'est que la bande rouge : bogue 10), garde son seul titre, visible. Le filtre sur la
     carte, qui ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà
     hors de la légende) : à appeler après `settle_legend_filter`, qui a calculé les nœuds gardés."""
     from qgis.core import (
@@ -423,6 +433,11 @@ def collapse_legend(legend):
     model = legend.model()
     chosen = []
     for node in model.rootGroup().findLayers():
+        if is_color_image(node.layer()):
+            # Image en couleurs : son premier nœud n'est que sa bande rouge, un carré trompeur ;
+            # elle se dit par son seul nom (bogue 10 du backlog).
+            chosen.append((node, None, False))
+            continue
         original = list(model.layerOriginalLegendNodes(node))
         kept = [n for n in model.layerLegendNodes(node) if not isinstance(n, QgsSimpleLegendNode)]
         index = next((i for i, n in enumerate(original) if any(n is k for k in kept)), None)
@@ -576,6 +591,119 @@ def highlighted_clone(layer, style):
         return None
     styler.apply_single(clone, geometry, style["symbol"], style["opacity"])
     return clone
+
+
+def ramp_decimals(low, high):
+    """Décimales des bornes d'une rampe de couleurs dans la légende (bogue 10 du backlog) : deux
+    chiffres significatifs sur l'écart des bornes, de 0 à 4 décimales (« 1 326 » pour un MNT de
+    1 355 m d'écart, « 0,85 » pour un indice de 0,12 à 0,85)."""
+    span = abs(high - low)
+    if not span > 0:
+        return 0
+    return max(0, min(4, 1 - int(math.floor(math.log10(span)))))
+
+
+def _ramp_settings(renderer):
+    """Réglages de la légende en rampe d'un rendu de raster, et le rendu ou la fonction qui les
+    porte ; `(None, None)` si le rendu n'en a pas."""
+    if renderer is None:
+        return None, None
+    if renderer.type() == "singlebandgray":
+        return renderer.legendSettings(), renderer
+    if renderer.type() == "singlebandpseudocolor" and renderer.shader() is not None:
+        from qgis.core import QgsColorRampShader
+
+        function = renderer.shader().rasterShaderFunction()
+        # Seule une rampe continue écrit ses bornes ; des classes ont leurs propres libellés.
+        if isinstance(function, QgsColorRampShader) and (
+                function.colorRampType() == QgsColorRampShader.Type.Interpolated):
+            return function.legendSettings(), function
+    return None, None
+
+
+def _ramp_bounds(renderer):
+    if renderer.type() == "singlebandgray":
+        enhancement = renderer.contrastEnhancement()
+        if enhancement is None:
+            return None
+        return enhancement.minimumValue(), enhancement.maximumValue()
+    function = renderer.shader().rasterShaderFunction()
+    return function.minimumValue(), function.maximumValue()
+
+
+def rounded_ramp_settings(layer):
+    """Réglages de légende d'un raster dont la rampe écrirait ses bornes avec plus de décimales
+    qu'il n'en faut (« 1 326,349731 », bogue 10) : une copie aux bornes arrondies par
+    `ramp_decimals`. None quand rien n'est à arrondir : couche qui n'est pas un raster en rampe,
+    légende de Cassini (`layer.set_style`, bornes déjà écrites), libellés de bornes posés par
+    l'utilisateur, format déjà assez court."""
+    from qgis.core import QgsBasicNumericFormat, QgsColorRampLegendNodeSettings, QgsRasterLayer
+
+    if not isinstance(layer, QgsRasterLayer):
+        return None
+    if layer.customProperty(ELEVATION_SPAN) or layer.customProperty(LEGEND_NODES):
+        return None
+    settings, _owner = _ramp_settings(layer.renderer())
+    bounds = _ramp_bounds(layer.renderer()) if settings is not None else None
+    if bounds is None or settings.minimumLabel() or settings.maximumLabel():
+        return None
+    decimals = ramp_decimals(*bounds)
+    current = settings.numericFormat()
+    if isinstance(current, QgsBasicNumericFormat) and current.numberDecimalPlaces() <= decimals:
+        return None
+    rounded = QgsBasicNumericFormat()
+    rounded.setNumberDecimalPlaces(decimals)
+    rounded.setShowTrailingZeros(False)
+    rounded.setShowThousandsSeparator(True)
+    # Une copie : `setLegendSettings` prend possession de l'objet et libère l'ancien, que
+    # `legendSettings()` rend sans le céder (le repasser ferait planter QGIS).
+    settings = QgsColorRampLegendNodeSettings(settings)
+    settings.setNumericFormat(rounded)
+    return settings
+
+
+def rounded_ramp_clone(layer):
+    """Clone en mémoire du raster aux bornes de rampe arrondies (`rounded_ramp_settings`), ou None
+    s'il n'y a rien à arrondir. Le clone n'est jamais ajouté au projet : la couche d'origine garde
+    son style."""
+    if rounded_ramp_settings(layer) is None:
+        return None
+    clone = layer.clone()
+    if clone is None:
+        return None
+    _settings, owner = _ramp_settings(clone.renderer())
+    owner.setLegendSettings(rounded_ramp_settings(clone))
+    return clone
+
+
+def restore_ramps(restore):
+    """Repose les réglages de rampe d'origine (`round_ramps_for_atlas`), couche par couche : une
+    couche retirée entre-temps, ou dont le rendu a changé de genre, est passée."""
+    for layer, settings in restore:
+        try:
+            _settings, owner = _ramp_settings(layer.renderer())
+        except RuntimeError:  # couche C++ détruite
+            continue
+        if owner is not None:
+            owner.setLegendSettings(settings)
+
+
+def round_ramps_for_atlas(layers):
+    """Pour un atlas : bornes de rampe arrondies posées sur les couches elles-mêmes le temps de
+    l'export, rend `[(couche, réglages d'origine)]` que `MountedAtlas.remove` repose. L'algorithme
+    d'atlas de QGIS copie la mise en page et n'y retrouve que les couches du projet : un clone y
+    serait remplacé par la couche d'origine."""
+    from qgis.core import QgsColorRampLegendNodeSettings
+
+    restore = []
+    for layer in layers:
+        settings = rounded_ramp_settings(layer)
+        if settings is None:
+            continue
+        original, owner = _ramp_settings(layer.renderer())
+        restore.append((layer, QgsColorRampLegendNodeSettings(original)))
+        owner.setLegendSettings(settings)
+    return restore
 
 
 def hide_band_label(model, node, layer):
@@ -776,7 +904,7 @@ class LayoutBackend(QgisBackend):
         }
 
     def compose(self, layers, title, sources_text, authid, box, scale=None, page=None, grid=None,
-                header=None, footer=None, focus=None, print_layout=False):
+                header=None, footer=None, focus=None, print_layout=False, ramp_clones=True):
         """Monte la mise en page, sans l'exporter ni l'ajouter au gestionnaire du projet, rend
         `(mise en page, carte, éléments posés, avertissements)` ; les éléments sont les clés de
         `EXPECTED_ITEMS`, puis de `OPTIONAL_ITEMS` posés. `header`, `footer` : une ligne
@@ -868,6 +996,13 @@ class LayoutBackend(QgisBackend):
                         drawn[layers.index(layer)] = clone
                     else:
                         warnings.append(CLONE_FAILED % text)
+        # Rampe d'un raster aux bornes trop précises : un clone aux bornes arrondies la dessine,
+        # dans la carte et la légende (bogue 10) ; la couche du projet n'est jamais touchée.
+        for index, layer in enumerate(drawn):
+            if ramp_clones and layer is layers[index]:
+                clone = rounded_ramp_clone(layer)
+                if clone is not None:
+                    drawn[index] = clone
         carte = QgsLayoutItemMap(layout)
         carte.setCrs(QgsCoordinateReferenceSystem(authid))
         carte.setLayers(drawn)
@@ -1451,6 +1586,7 @@ class MountedAtlas:
         self.details = details
         self.page_count = 0
         self.items = []
+        self.restore = []  # réglages de rampe d'origine à reposer (`round_ramps_for_atlas`)
 
     def remove(self):
         layout, self.layout = self.layout, None
@@ -1458,7 +1594,12 @@ class MountedAtlas:
             return
         from qgis.core import QgsProject
 
-        QgsProject.instance().layoutManager().removeLayout(layout)
+        restore, self.restore = self.restore, []
+        try:
+            restore_ramps(restore)
+        finally:
+            QgsProject.instance().layoutManager().removeLayout(layout)
+
 
 
 # Cadrage de chaque page d'atlas (bogue 4 du backlog, 2026-12-03). La marge de QGIS est totale,
@@ -1513,7 +1654,14 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     (`fit_atlas_scalebar`), en mètres. L'export simple garde son cadrage et sa barre."""
     import uuid
 
-    from qgis.core import QgsLayoutItemMap, QgsLayoutItemScaleBar, QgsLayoutObject, QgsProject, QgsProperty
+    from qgis.core import (
+        QgsLayoutItemLegend,
+        QgsLayoutItemMap,
+        QgsLayoutItemScaleBar,
+        QgsLayoutObject,
+        QgsProject,
+        QgsProperty,
+    )
 
     backend = backend if backend is not None else LayoutBackend()
     layers = backend.visible_layers()
@@ -1529,33 +1677,46 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     # chaque page la recadre ensuite sur son entité.
     frame_box = _union([e for layer, e in zip(layers, extents) if backend.is_vector(layer)]) or box
     names, details, sources_text = describe_sources(backend, layers)
-    layout, carte, placed, _ = backend.compose(
-        layers, atlas_title(title, label_field), sources_text, crs, _padded(frame_box), print_layout=True
-    )
-    name = "cassini-atlas-%s" % uuid.uuid4().hex
-    layout.setName(name)
-    atlas = layout.atlas()
-    atlas.setCoverageLayer(coverage)
-    atlas.setEnabled(True)
-    atlas.setFilterFeatures(False)
-    atlas.setHideCoverage(False)
-    carte.setAtlasDriven(True)
-    carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
-    carte.setAtlasMargin(ATLAS_MARGIN)
-    # Échelle plancher : QGIS cadre d'abord la page sur l'entité, puis l'échelle définie par les
-    # données est relue sur ce cadrage (`@map_scale`) et le centre est gardé.
-    carte.dataDefinedProperties().setProperty(
-        QgsLayoutObject.DataDefinedProperty.MapScale,
-        QgsProperty.fromExpression("max(%d, @map_scale)" % ATLAS_MIN_SCALE),
-    )
-    for item in layout.items():
-        if isinstance(item, QgsLayoutItemScaleBar):
-            fit_atlas_scalebar(item)
-    manager = QgsProject.instance().layoutManager()
-    if not manager.addLayout(layout):
-        raise GestureError(EXPORT_FAILED, "La mise en page de l'atlas n'a pas pu être ajoutée au projet.")
+    restore = round_ramps_for_atlas(layers)
+    try:
+        layout, carte, placed, _ = backend.compose(
+            layers, atlas_title(title, label_field), sources_text, crs, _padded(frame_box),
+            print_layout=True, ramp_clones=False,
+        )
+        name = "cassini-atlas-%s" % uuid.uuid4().hex
+        layout.setName(name)
+        atlas = layout.atlas()
+        atlas.setCoverageLayer(coverage)
+        atlas.setEnabled(True)
+        atlas.setFilterFeatures(False)
+        atlas.setHideCoverage(False)
+        carte.setAtlasDriven(True)
+        carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
+        carte.setAtlasMargin(ATLAS_MARGIN)
+        # Chaque page ne cite que ce qu'elle dessine (bogue 10) : le filtre de la légende sur la carte,
+        # levé par le repli de la légende, est remis ; QGIS le recalcule à chaque page. Une couche
+        # repliée sur une classe absente de la page en sort aussi (voir le deferred-work).
+        for item in layout.items():
+            if isinstance(item, QgsLayoutItemLegend):
+                item.setLegendFilterByMapEnabled(True)
+        # Échelle plancher : QGIS cadre d'abord la page sur l'entité, puis l'échelle définie par les
+        # données est relue sur ce cadrage (`@map_scale`) et le centre est gardé.
+        carte.dataDefinedProperties().setProperty(
+            QgsLayoutObject.DataDefinedProperty.MapScale,
+            QgsProperty.fromExpression("max(%d, @map_scale)" % ATLAS_MIN_SCALE),
+        )
+        for item in layout.items():
+            if isinstance(item, QgsLayoutItemScaleBar):
+                fit_atlas_scalebar(item)
+        manager = QgsProject.instance().layoutManager()
+        if not manager.addLayout(layout):
+            raise GestureError(EXPORT_FAILED, "La mise en page de l'atlas n'a pas pu être ajoutée au projet.")
+    except BaseException:
+        restore_ramps(restore)  # rien de monté : les couches du projet retrouvent leurs réglages
+        raise
     mounted = MountedAtlas(layout, name, layers, skipped, names, details)
     mounted.items = placed
+    mounted.restore = restore
     try:
         atlas.updateFeatures()
         mounted.page_count = int(atlas.count())
