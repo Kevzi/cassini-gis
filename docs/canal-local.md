@@ -381,6 +381,31 @@ volontairement (ticket 5.22), n'y figurent pas. Rien de cela n'est dit au modèl
 journal, et l'erreur `agent.refused` ne la porte pas. L'extension affiche, sous la réplique, le
 nombre de ces couches et leurs noms.
 
+**Portée des étapes** (ticket 14 du backlog, 2026-12-03). Le plan porte une clé `scope` : pour
+chaque étape dont la couche d'entrée (`layer_id`) se décrit, ce sur quoi elle porte, déduit de
+l'inventaire déjà lu pour composer, sans autre ordre à l'extension.
+
+```json
+{"jsonrpc":"2.0","id":5,"result":{"plan_id":"plan-3","plan":{"kind":"calls","calls":[…]},
+  "scope":[{"step":1,"layer":"Communes","features":14,"cited":"Annecy"}]}}
+```
+
+Chaque élément a `step` ; les autres clés sont facultatives : `layer` (nom de la couche de
+l'utilisateur à la racine de l'entrée), `features` (son nombre d'objets), `from_step` (l'entrée est
+le résultat de l'étape k), `filter` (`{field, operator, value}` : le filtre par attribut de l'étape,
+ou le plus proche de la chaîne des `step:`), `kept` (objets retenus par ce filtre, donné seulement
+s'il est prouvé : `eq`, liste complète des valeurs du champ, une valeur par objet) et `cited` (une
+valeur de la couche que la demande cite, alors que l'étape porte sur toute la couche de plus d'un
+objet, hors filtre, et dans un champ à plusieurs valeurs). Les noms et valeurs rendus sont bornés à
+60 caractères. Limites assumées : la chaîne ne suit que `layer_id` ; `features` décrit la couche de
+départ, pas un résultat intermédiaire ; une valeur n'est reconnue que si l'inventaire la liste
+(l'extension en rend au plus 11 par champ), si bien qu'une absence d'avertissement ne prouve rien.
+Le noyau ne compte rien par QGIS avant l'exécution : le catalogue est figé et
+la proposition ne s'allonge pas. Sans élément, la clé est **absente**. Une question n'en porte
+pas. `scope` n'est ni gardé avec le plan, ni écrit au journal, ni relu au rejeu. L'extension met
+chaque élément en phrase sous l'étape (« Porte sur les 14 objets de « Communes ». ») et, pour
+`cited`, avertit dans la carte du plan ; l'avertissement ne bloque pas la validation.
+
 La composition bloque le noyau jusqu'à sa fin et **n'est pas annulable** :
 `request.cancel` sur l'`id` de `plan.propose` répond `request.unknown`. Pendant
 l'ordre d'inventaire, les autres requêtes reçoivent `session.busy`.

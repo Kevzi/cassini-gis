@@ -57,6 +57,8 @@ class AgentView:
         self.restore_request = False
         # Couches de résultat hors de la vue du modèle (ticket 5.33), [{"layer_id", "name"}].
         self.left_out = []
+        # Portée de chaque étape rendue par le noyau (ticket 14 du backlog), par numéro d'étape.
+        self.scope = {}
 
     # -- événements -----------------------------------------------------
     def generating(self):
@@ -64,9 +66,10 @@ class AgentView:
         self.phase = GENERATING
         self.notice = ("generating", {})
 
-    def proposed(self, plan_id, plan, left_out=None):
+    def proposed(self, plan_id, plan, left_out=None, scope=None):
         self.reset()
         self.left_out = client.left_out_of({"left_out": left_out})
+        self.scope = {item["step"]: item for item in client.scope_of({"scope": scope})}
         calls = plan.get("calls") if isinstance(plan, dict) else None
         calls = calls if isinstance(calls, list) else []
         for number, call in enumerate(calls, start=1):
@@ -268,6 +271,86 @@ def left_out_text(view, lang):
     )
     key = "left_out_one" if len(layers) == 1 else "left_out_many"
     return texts.tr(lang, key, n=len(layers), names=names)
+
+
+# Comparaisons d'un filtre par attribut : symbole, ou mot dans la langue (`texts`).
+_OPERATORS = {"eq": "=", "ne": "≠", "lt": "<", "lte": "≤", "gt": ">", "gte": "≥"}
+
+
+def _filter_text(flt, lang):
+    """`nom = « Annecy »` : le filtre d'une portée, en clair."""
+    op = flt.get("operator")
+    word = _OPERATORS.get(op)
+    if word is None:
+        key = "scope_op_" + op if op in ("contains", "begins_with") else None
+        word = texts.tr(lang, key) if key else op
+    return texts.tr(lang, "scope_filter", field=flt["field"], op=word, value=flt["value"])
+
+
+def _objects(n, lang):
+    """« 1 objet », « 14 objets »."""
+    return texts.tr(lang, "scope_one_object" if n == 1 else "scope_objects", n=n)
+
+
+def scope_text(item, lang):
+    """Sur quoi porte une étape (ticket 14 du backlog), d'après la portée rendue par le noyau ;
+    None si elle ne dit rien. Le noyau a tout décidé : ce texte ne fait que le mettre en phrase."""
+    if not isinstance(item, dict):
+        return None
+    layer = item.get("layer")
+    features = item.get("features")
+    flt = item.get("filter")
+    kept = item.get("kept")
+    from_step = item.get("from_step")
+    filter_text = _filter_text(flt, lang) if flt else None
+    if from_step:
+        if filter_text and kept is not None:
+            key = "scope_step_kept_none" if kept == 0 else "scope_step_kept"
+            return texts.tr(lang, key, k=from_step, objects=_objects(kept, lang),
+                            filter=filter_text)
+        if filter_text and layer and features is not None:
+            return texts.tr(lang, "scope_step_filter_before", k=from_step, layer=layer,
+                            filter=filter_text, objects=_objects(features, lang))
+        if filter_text:
+            return texts.tr(lang, "scope_step_filter", k=from_step, filter=filter_text)
+        if layer and features is not None:
+            return texts.tr(lang, "scope_step_from", k=from_step, layer=layer,
+                            objects=_objects(features, lang))
+        return texts.tr(lang, "scope_step", k=from_step)
+    if not layer:
+        return None
+    if filter_text:
+        if features is None or features < 2:
+            return texts.tr(lang, "scope_select_layer", layer=layer, filter=filter_text)
+        if kept is not None:
+            key = "scope_select_kept_none" if kept == 0 else "scope_select_kept"
+            return texts.tr(lang, key, objects=_objects(features, lang), layer=layer,
+                            kept=_objects(kept, lang), filter=filter_text)
+        return texts.tr(lang, "scope_select", objects=_objects(features, lang), layer=layer,
+                        filter=filter_text)
+    if features is None:
+        return texts.tr(lang, "scope_layer", layer=layer)
+    if features == 0:
+        return texts.tr(lang, "scope_layer_empty", layer=layer)
+    key = "scope_layer_one" if features == 1 else "scope_layer_all"
+    return texts.tr(lang, key, n=features, layer=layer)
+
+
+def scope_warning(view, lang):
+    """Avertissement des étapes qui portent sur toute une couche alors que la demande cite une de
+    ses valeurs (ticket 14 du backlog), une ligne par étape, ou None."""
+    scope = getattr(view, "scope", None) or {}
+    lines = []
+    for step in sorted(scope):
+        item = scope[step]
+        cited, layer, n = item.get("cited"), item.get("layer"), item.get("features")
+        if cited and layer and n:
+            lines.append(texts.tr(lang, "scope_warning", step=step, value=cited, n=n,
+                                  layer=layer))
+    if not lines:
+        return None
+    lines.append(texts.tr(lang, "scope_warning_check"))
+    return "\n".join(lines)
 
 
 def notice_text(view, lang):

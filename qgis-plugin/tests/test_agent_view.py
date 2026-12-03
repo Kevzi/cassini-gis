@@ -473,5 +473,105 @@ class LeftOutTest(unittest.TestCase):
             self.assertIn(key, texts.TEXTS["en"])
 
 
+SCOPE_PLAN = {"kind": "calls", "calls": [
+    {"command": "analysis.select_by_attribute",
+     "params": {"layer_id": "communes_1", "field": "nom", "operator": "eq", "value": "Annecy"}},
+    {"command": "analysis.buffer", "params": {"layer_id": "step:1.layer_id",
+                                              "distance": {"value": 5, "unit": "km"}}},
+]}
+ANNECY = {"field": "nom", "operator": "eq", "value": "Annecy"}
+
+
+def _plain(text):
+    """Le texte, espaces insécables rendus ordinaires (pour comparer)."""
+    return None if text is None else text.replace("\u00a0", " ")
+
+
+class ScopeTest(unittest.TestCase):
+    """Ticket 14 du backlog : sur quoi porte chaque étape, et l'avertissement."""
+
+    def test_a_whole_layer_with_a_cited_value_is_counted_and_warned(self):
+        v = av.AgentView()
+        v.proposed("plan-1", PLAN, None,
+                   [{"step": 1, "layer": "Communes", "features": 14, "cited": "Annecy"}])
+        self.assertEqual(_plain(av.scope_text(v.scope[1], "fr")),
+                         "Porte sur les 14 objets de « Communes ».")
+        self.assertEqual(
+            _plain(av.scope_warning(v, "fr")),
+            "⚠ Étape 1 : la demande cite « Annecy », mais cette étape porte sur les 14 objets "
+            "de « Communes », pas seulement sur « Annecy ».\nVérifiez le plan avant de le valider.",
+        )
+        self.assertTrue(_plain(av.scope_warning(v, "en")).startswith(
+            "⚠ Step 1: the request names “Annecy”, but this step works on all 14 features"))
+
+    def test_the_right_plan_says_one_object_and_does_not_warn(self):
+        v = av.AgentView()
+        v.proposed("plan-1", SCOPE_PLAN, None, [
+            {"step": 1, "layer": "Communes", "features": 5, "filter": ANNECY, "kept": 1},
+            {"step": 2, "from_step": 1, "layer": "Communes", "features": 5, "filter": ANNECY,
+             "kept": 1},
+        ])
+        self.assertEqual(_plain(av.scope_text(v.scope[1], "fr")),
+                         "Parmi les 5 objets de « Communes », garde 1 objet : nom = « Annecy ».")
+        self.assertEqual(_plain(av.scope_text(v.scope[2], "fr")),
+                         "Porte sur 1 objet (résultat de l'étape 1) : nom = « Annecy ».")
+        self.assertEqual(_plain(av.scope_text(v.scope[2], "en")),
+                         "Works on 1 feature (result of step 1): nom = “Annecy”.")
+        self.assertIsNone(_plain(av.scope_warning(v, "fr")))
+
+    def test_an_unproved_count_says_the_count_before_the_filter(self):
+        item = {"step": 2, "from_step": 1, "layer": "Communes", "features": 14,
+                "filter": ANNECY}
+        self.assertEqual(
+            _plain(av.scope_text(item, "fr")),
+            "Porte sur le résultat de l'étape 1 : les objets de « Communes » où "
+            "nom = « Annecy » (14 objets avant le filtre).",
+        )
+        select = {"step": 1, "layer": "Communes", "features": 14, "filter": ANNECY}
+        self.assertEqual(_plain(av.scope_text(select, "fr")),
+                         "Parmi les 14 objets de « Communes », garde ceux où nom = « Annecy ».")
+        begins = dict(select, filter=dict(ANNECY, operator="begins_with", value="Ann"))
+        self.assertEqual(
+            _plain(av.scope_text(begins, "fr")),
+            "Parmi les 14 objets de « Communes », garde ceux où nom commence par « Ann ».",
+        )
+
+    def test_other_shapes(self):
+        cases = (
+            ({"step": 1, "layer": "Zonage", "features": 1}, "Porte sur 1 objet de « Zonage »."),
+            ({"step": 1, "layer": "Zonage", "features": 0},
+             "Porte sur « Zonage », où aucun objet n'est compté."),
+            ({"step": 1, "layer": "Zonage"}, "Porte sur la couche « Zonage »."),
+            ({"step": 2, "from_step": 1}, "Porte sur le résultat de l'étape 1."),
+            ({"step": 2, "from_step": 1, "layer": "Gares", "features": 3},
+             "Porte sur le résultat de l'étape 1, tiré de « Gares » (3 objets au départ)."),
+            # Une couche d'un seul objet : pas de « Parmi les 1 objet ».
+            ({"step": 1, "layer": "Zonage", "features": 1, "filter": ANNECY, "kept": 1},
+             "Garde les objets de « Zonage » où nom = « Annecy »."),
+            ({"step": 2, "from_step": 1, "filter": ANNECY, "kept": 0},
+             "Porte sur aucun objet (résultat de l'étape 1) : nom = « Annecy »."),
+            ({"step": 1}, None),
+            (None, None),
+        )
+        for item, expected in cases:
+            self.assertEqual(_plain(av.scope_text(item, "fr")), expected, item)
+
+    def test_scope_is_cleared_and_malformed_scope_never_raises(self):
+        v = av.AgentView()
+        v.proposed("plan-1", PLAN, None, [{"step": 1, "layer": "C", "features": 2, "cited": "Abc"}])
+        self.assertIsNotNone(_plain(av.scope_warning(v, "fr")))
+        v.question("Laquelle ?")
+        self.assertIsNone(_plain(av.scope_warning(v, "fr")))
+        for given in (None, "x", 3, [None, {"step": "1"}]):
+            v.proposed("plan-1", PLAN, None, given)
+            self.assertEqual(v.scope, {}, given)
+        self.assertIsNone(av.scope_warning(object(), "fr"))
+
+    def test_both_languages_have_the_scope_keys(self):
+        keys = [k for k in texts.TEXTS["fr"] if k.startswith("scope_")]
+        self.assertGreater(len(keys), 10)
+        self.assertEqual(keys, [k for k in texts.TEXTS["en"] if k.startswith("scope_")])
+
+
 if __name__ == "__main__":
     unittest.main()

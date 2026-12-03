@@ -546,6 +546,10 @@ class CassiniPanel(QWidget):
         self.plan_steps.setContentsMargins(0, 0, 0, 0)
         self.plan_steps.setSpacing(2)
         pl.addLayout(self.plan_steps)
+        # Étapes sur toute une couche alors que la demande en cite une valeur (ticket 14).
+        self.scope_warning_note = _wrap(QLabel(), plain=True)
+        self.scope_warning_note.setVisible(False)
+        pl.addWidget(self.scope_warning_note)
         # Couches de résultat que le modèle ne voit plus (ticket 5.33).
         self.left_out_note = self._meta(_wrap(QLabel()))
         self.left_out_note.setVisible(False)
@@ -849,7 +853,12 @@ class CassiniPanel(QWidget):
         if kind == client.PLAN_PROPOSED:
             self._plan_entries = {}
             self._plan_refs = {}
-            agent.proposed(payload.get("plan_id"), payload.get("plan"), payload.get("left_out"))
+            agent.proposed(
+                payload.get("plan_id"),
+                payload.get("plan"),
+                payload.get("left_out"),
+                payload.get("scope"),
+            )
             self._plan_open = False
             _announce(self.plan_title, self.t("live_plan"))
         elif kind == client.PLAN_QUESTION:
@@ -1184,6 +1193,7 @@ class CassiniPanel(QWidget):
         if self._styles is not None:
             self._fit_bubble()
             self._fit_folds()
+            self._fit_thread()
 
     def _guide(self):
         """Guidage de l'état courant (logique dans `thread.guidance`)."""
@@ -1215,6 +1225,22 @@ class CassiniPanel(QWidget):
         lines = (self.bubble_text.text() or " ").splitlines() or [" "]
         natural = max(metrics.horizontalAdvance(line) for line in lines) + 24
         self.bubble.setFixedWidth(max(48, min(widest, natural)))
+
+    def _fit_thread(self):
+        """Le fil garde la hauteur de ses textes repliés (ticket 14) : une zone de défilement
+        ne lit pas la hauteur selon la largeur, et écrasait les lignes d'un long plan au lieu de
+        le faire défiler."""
+        fil = self.thread_body.layout()
+        width = self.thread_scroll.viewport().width()
+        if fil is None or width <= 0 or not fil.hasHeightForWidth():
+            self.thread_body.setMinimumHeight(0)
+            return
+        height = fil.totalHeightForWidth(width)
+        bar = self.thread_scroll.verticalScrollBar()
+        if not bar.isVisible() and height > self.thread_scroll.viewport().height():
+            # La barre va paraître et prendre sa largeur au texte : mesurer à cette largeur.
+            height = fil.totalHeightForWidth(max(1, width - bar.sizeHint().width()))
+        self.thread_body.setMinimumHeight(height)
 
     def _fit_folds(self):
         """Les replis dépliés prennent leur contenu, ensemble au plus la moitié du panneau,
@@ -1326,6 +1352,7 @@ class CassiniPanel(QWidget):
         self.result_card.setVisible(thread.RESULT in kinds)
         self._render_guidance()
         self._fit_bubble()
+        self._fit_thread()
         if kinds != self._kinds_shown:
             self._kinds_shown = kinds
             QTimer.singleShot(0, self._scroll_to_newest)
@@ -1645,6 +1672,11 @@ class CassiniPanel(QWidget):
         self.question_title.setText(t("question_title"))
         self.question_text.setText(values.get("text", "") if key == "question" else "")
         self.rejected_title.setText(t("plan_rejected"))
+        # L'avertissement vaut avant la validation : il part quand le plan s'exécute.
+        proposed = agent.steps and agent.phase == agentview.PROPOSED
+        warning = agentview.scope_warning(agent, lang) if proposed else None
+        self.scope_warning_note.setText(warning or "")
+        self.scope_warning_note.setVisible(bool(warning))
         left_out = agentview.left_out_text(agent, lang) or ""
         self.left_out_note.setText(left_out)
         self.left_out_note.setVisible(bool(left_out))

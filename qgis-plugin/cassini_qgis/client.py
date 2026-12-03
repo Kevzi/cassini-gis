@@ -44,7 +44,9 @@ REPLAY_FAILED = "replay_failed"  # payload : {"code", "message", "step"}
 # Plans de l'agent (docs/canal-local.md, « Plans de l'agent »).
 # `left_out` (ticket 5.33), seulement quand le noyau en rend : les couches de résultat que le
 # budget d'inventaire a laissées hors de la vue du modèle, [{"layer_id", "name"}].
-PLAN_PROPOSED = "plan_proposed"  # payload : {"plan_id", "plan", "left_out"?}
+# `scope` (ticket 14 du backlog), seulement quand le noyau en rend : la portée de chaque étape
+# (couche d'entrée, nombre d'objets, filtre, valeur citée), que le panneau met en phrase.
+PLAN_PROPOSED = "plan_proposed"  # payload : {"plan_id", "plan", "left_out"?, "scope"?}
 PLAN_QUESTION = "plan_question"  # payload : {"question", "source", "left_out"?}
 # Provenance d'une question : le modèle, ou le garde-fou du noyau sur les coordonnées.
 SOURCE_MODEL = "model"
@@ -114,6 +116,53 @@ def left_out_of(answer):
             kept.append(
                 {"layer_id": layer_id if isinstance(layer_id, str) else None, "name": name}
             )
+    return kept
+
+
+def _count(value):
+    """Un entier positif ou nul (pas un booléen), ou None."""
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def _text(value):
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def scope_of(answer):
+    """La portée `scope` d'une réponse de `plan.propose` (ticket 14 du backlog), filtrée.
+
+    Un élément compte s'il est un objet au `step` entier positif ; de ses autres clés, seules
+    celles du bon type restent (`layer`, `cited` textes ; `features`, `kept`, `from_step`
+    entiers ; `filter` objet à `field`, `operator` et `value` textes). Une clé absente ou qui
+    n'est pas une liste n'en donne aucune. Jamais d'exception.
+    """
+    items = answer.get("scope") if isinstance(answer, dict) else None
+    if not isinstance(items, list):
+        return []
+    kept = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        step = _count(item.get("step"))
+        if not step:
+            continue
+        clean = {"step": step}
+        for key in ("layer", "cited"):
+            if _text(item.get(key)) is not None:
+                clean[key] = item[key]
+        for key in ("features", "kept"):
+            if _count(item.get(key)) is not None:
+                clean[key] = item[key]
+        if _count(item.get("from_step")):
+            clean["from_step"] = item["from_step"]
+        flt = item.get("filter")
+        if isinstance(flt, dict) and all(
+            isinstance(flt.get(k), str) for k in ("field", "operator", "value")
+        ):
+            clean["filter"] = {k: flt[k] for k in ("field", "operator", "value")}
+        kept.append(clean)
     return kept
 
 
@@ -643,6 +692,9 @@ class CoreClient:
                 payload = {"plan_id": plan_id, "plan": plan}
                 if left_out:
                     payload["left_out"] = left_out
+                scope = scope_of(result)
+                if scope:
+                    payload["scope"] = scope
                 self._notify(PLAN_PROPOSED, payload)
             else:
                 self._notify(

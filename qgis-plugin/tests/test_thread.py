@@ -125,6 +125,15 @@ class ProposedTest(unittest.TestCase):
         self.assertFalse(any(r[4] for r in rows))
         self.assertEqual({r[3] for r in rows}, {""})
 
+    def test_a_step_row_says_what_the_step_works_on(self):
+        # Ticket 14 du backlog : la portée rendue par le noyau, sous le libellé de l'étape.
+        v = av.AgentView()
+        v.proposed("plan-1", PLAN, None,
+                   [{"step": 2, "layer": "Gares", "features": 14, "cited": "Annecy"}])
+        rows = thread.plan_rows(v, CATALOGUE, "fr")
+        self.assertEqual([r[3].replace("\u00a0", " ") for r in rows],
+                         ["", "Porte sur les 14 objets de « Gares ».", "", ""])
+
     def test_approve_is_the_only_primary_button(self):
         v = proposed()
         c = ctl(v, has_text=False)

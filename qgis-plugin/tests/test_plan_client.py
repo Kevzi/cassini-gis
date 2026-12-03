@@ -178,6 +178,32 @@ class PlanClientTest(unittest.TestCase):
             self.assertEqual(kind, client.PLAN_PROPOSED, given)
             self.assertEqual(payload.get("left_out"), expected, given)
 
+    # -- portée des étapes (ticket 14 du backlog) ---------------------------
+    def test_scope_is_passed_with_a_plan_and_filtered(self):
+        scope = [
+            {"step": 1, "layer": "Communes", "features": 14, "cited": "Annecy"},
+            {"step": 2, "from_step": 1, "filter": {"field": "nom", "operator": "eq",
+                                                   "value": "Annecy"}, "kept": 1},
+        ]
+        ident = self.propose()
+        self.p.feed(reply(ident, {"plan_id": "plan-1", "plan": PLAN, "scope": scope}))
+        self.assertEqual(self.events, [(client.PLAN_PROPOSED,
+                                        {"plan_id": "plan-1", "plan": PLAN, "scope": scope})])
+        for given, expected in (
+            ("x", None),
+            ([], None),
+            ([None, {"step": 0}, {"step": True}, {"layer": "x"}], None),
+            ([{"step": 2, "layer": 3, "features": -1, "kept": True, "from_step": 0,
+               "cited": "", "filter": {"field": "nom", "operator": "eq"}}],
+             [{"step": 2}]),
+        ):
+            self.events.clear()
+            ident = self.propose()
+            self.p.feed(reply(ident, {"plan_id": "plan-1", "plan": PLAN, "scope": given}))
+            kind, payload = self.events[0]
+            self.assertEqual(kind, client.PLAN_PROPOSED, given)
+            self.assertEqual(payload.get("scope"), expected, given)
+
     def test_propose_failure_keeps_code_and_french_message(self):
         for code in ("agent.refused", "ai.no_model", "agent.plan_invalid"):
             self.events.clear()
