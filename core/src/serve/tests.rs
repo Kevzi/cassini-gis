@@ -1714,6 +1714,12 @@ fn run_demo_plan() -> Client {
             expected,
             "{order}"
         );
+        // Le style par défaut voyage avec le nom, d'après la même commande (bogue 13).
+        assert_eq!(
+            order["params"]["params"].get("layer_style").is_some(),
+            expected.is_some(),
+            "{order}"
+        );
         // Un seul ordre à la fois : rien ne part avant la réponse.
         c.assert_silent();
         c.send(demo_answer(&order, step, "l", 7));
@@ -1745,10 +1751,11 @@ fn run_demo_plan() -> Client {
     assert_eq!(focus["hidden"], json!(["l_1", "l_2", "l_3"]));
     assert_eq!(focus["frame"], json!(["l_4"]));
     assert!(journal.iter().all(|l| !l.to_string().contains("step:")));
-    // Le nom des couches n'est jamais journalisé (bogue 12).
-    assert!(journal
-        .iter()
-        .all(|l| !l.to_string().contains("layer_name")));
+    // Le nom et le style par défaut des couches ne sont jamais journalisés (bogues 12 et 13).
+    assert!(journal.iter().all(|l| {
+        let l = l.to_string();
+        !l.contains("layer_name") && !l.contains("layer_style")
+    }));
     c.close().1.unwrap();
     c
 }

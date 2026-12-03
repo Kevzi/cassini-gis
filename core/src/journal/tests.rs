@@ -8460,3 +8460,113 @@ fn a_core_geojson_opened_then_buffered_is_cited_as_the_result_of_its_step() {
     assert_eq!(named(&replayed), expected);
     let _ = fs::remove_dir_all(dir);
 }
+
+// ---- Bogue 13 : style par défaut des couches posées -----------------------------------------
+
+#[test]
+fn a_placed_layer_gets_its_default_style_hidden_and_replays_the_same() {
+    let (dir, project, _) = temp_project();
+    let registry = Registry::standard();
+    let qgis = NamingQgis::new(1);
+    let seen = qgis.seen.clone();
+    let mut s = Session::open(&registry, &project).unwrap().with_qgis(qgis);
+    // Un style donné par l'appelant est refusé comme tout champ inconnu, sans ligne.
+    let mut params = naming_select();
+    params["layer_style"] = json!({"style": {"kind": "single", "stroke": "#000000"}});
+    let err = s.call("analysis.select_by_attribute", params).unwrap_err();
+    assert_eq!(err.code, "registry.invalid_params");
+    assert!(lines(&s).is_empty());
+    assert!(seen.borrow().is_empty());
+    s.call("analysis.select_by_attribute", naming_select())
+        .unwrap();
+    s.call(
+        "analysis.buffer",
+        json!({"layer_id": "gares", "distance": {"value": 500, "unit": "m"}}),
+    )
+    .unwrap();
+    let styles = |seen: &Seen| -> Vec<Value> {
+        seen.borrow()
+            .iter()
+            .filter(|(id, _)| id != "project.inventory")
+            .map(|(_, p)| p["layer_style"].clone())
+            .collect()
+    };
+    let expected = vec![
+        crate::style::layer::default_style("analysis.select_by_attribute", &naming_select())
+            .unwrap(),
+        crate::style::layer::default_style("analysis.buffer", &json!({})).unwrap(),
+    ];
+    assert_eq!(styles(&seen), expected);
+    assert_eq!(expected[0]["style"]["stroke"], "#bd0026");
+    assert_eq!(expected[1]["style"]["fill"], "#9ecae1");
+    // Jamais journalisé : ni le champ, ni ses couleurs.
+    let raw = fs::read_to_string(s.journal_path()).unwrap();
+    assert!(
+        !raw.contains("layer_style") && !raw.contains("#bd0026") && !raw.contains("#9ecae1"),
+        "{raw}"
+    );
+    drop(s);
+    // Rejeu : mêmes styles recomposés, résultats comparés identiques.
+    let again = NamingQgis::new(2);
+    let replayed = again.seen.clone();
+    let report = Replay::load(&registry, &project)
+        .unwrap()
+        .run(
+            &Router::new(&registry).with_qgis(again),
+            &mut HashSet::new(),
+        )
+        .unwrap();
+    assert_eq!(report, identical(2));
+    assert_eq!(styles(&replayed), expected);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_opening_is_styled_after_the_command_of_its_step_and_a_raster_is_not() {
+    let registry = Registry::standard();
+    let journal = |id: &str| {
+        vec![
+            json!({"step": 1, "id": id, "params": {"dem": "dem/plan.tif"}, "inputs": [],
+                    "result": {"file": "out:1.1"}}),
+        ]
+    };
+    // Points hauts du noyau, ouverts par `layer.open_vector` : points orange cerclés de noir.
+    let placed = placed_layer_of(
+        &registry,
+        "layer.open_vector",
+        &json!({"path": "out:1.1"}),
+        2,
+        || journal("terrain.peaks"),
+        || Ok(None),
+    )
+    .unwrap();
+    assert_eq!(placed.name.as_deref(), Some("Points hauts (étape 1)"));
+    assert_eq!(
+        placed.style,
+        crate::style::layer::default_style("terrain.peaks", &json!({}))
+    );
+    assert!(placed.style.is_some());
+    // Une ouverture `layer.open_raster` n'a jamais de style par défaut, même si la commande de
+    // son étape en aurait un : un raster garde son style de résultat, dicté et journalisé à part.
+    for source in ["terrain.slope", "terrain.peaks"] {
+        let placed = placed_layer_of(
+            &registry,
+            "layer.open_raster",
+            &json!({"path": "out:1.1"}),
+            2,
+            || journal(source),
+            || Ok(None),
+        )
+        .unwrap();
+        assert!(placed.name.is_some(), "{source}");
+        assert_eq!(placed.style, None, "{source}");
+    }
+    // Un fichier de l'utilisateur, ou une commande sans couche : ni nom, ni style.
+    for (id, params) in [
+        ("layer.open_vector", json!({"path": "data/a.geojson"})),
+        ("project.inventory", json!({})),
+    ] {
+        let placed = placed_layer_of(&registry, id, &params, 1, Vec::new, || Ok(None)).unwrap();
+        assert_eq!(placed, PlacedLayer::default(), "{id}");
+    }
+}

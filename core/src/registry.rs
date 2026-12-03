@@ -30,6 +30,13 @@ pub const ORDERS_FIELD: &str = "orders";
 /// résultat.
 pub const LAYER_NAME_FIELD: &str = "layer_name";
 
+/// Second champ caché des paramètres d'un ordre qui pose une couche vecteur : le style par défaut
+/// que le noyau lui compose (`crate::style::layer`, bogue 13), enveloppe
+/// `{"style": StyleSpec, "opacity"?: nombre}`. Même régime que [`LAYER_NAME_FIELD`] : hors
+/// schéma, jamais journalisé, recomposé au rejeu, ajouté après la validation pour l'exécutant
+/// QGIS seul.
+pub const LAYER_STYLE_FIELD: &str = "layer_style";
+
 /// Code rendu quand l'extension répond à un ordre par un résultat qui ne suit pas le schéma de
 /// sortie de la commande (AD-27).
 pub const BAD_RESULT: &str = "qgis.bad_result";

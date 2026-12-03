@@ -1,0 +1,10 @@
+{
+  "about": "Champs de mesure qu'écrit l'extension sur les couches qu'elle pose (bogue 13). Lus par core/src/style/layer.rs (tests), qui dégrade ces champs par défaut, et par qgis-plugin/tests/test_analysis.py, comparés aux constantes d'analysis.py.",
+  "fields": {
+    "count_points_in_polygon": "NUMPOINTS",
+    "count_points_in_polygon_weighted": "SUMWEIGHT",
+    "sum_line_lengths": "length_m",
+    "zonal_statistics_mean": "_mean",
+    "area": {"m2": "area_m2", "ha": "area_ha"}
+  }
+}

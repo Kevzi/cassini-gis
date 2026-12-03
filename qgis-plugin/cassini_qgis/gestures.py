@@ -26,6 +26,10 @@ class GestureError(Exception):
 # Champ caché des paramètres d'un ordre qui pose une couche : le nom lisible que le noyau lui
 # donne (bogue 12), hors schéma et jamais journalisé.
 LAYER_NAME = "layer_name"
+# Second champ caché du même ordre (bogue 13) : le style par défaut que le noyau compose pour la
+# couche vecteur posée, enveloppe `{"style": StyleSpec, "opacity"?}`, appliqué par
+# `style_gestures.apply_default_style`, jamais une erreur de l'étape.
+LAYER_STYLE = "layer_style"
 
 
 def layer_label(params, stem):

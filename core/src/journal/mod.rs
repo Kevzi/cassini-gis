@@ -47,12 +47,13 @@ use crate::commands::layer_open_vector::OPEN_VECTOR;
 use crate::commands::layer_set_style::SET_STYLE;
 use crate::commands::raster_reproject_work::REPROJECT_WORK;
 use crate::error::ErrorReport;
-use crate::exec::{Executor, Router};
+use crate::exec::{Executor, PlacedLayer, Router};
 use crate::geojson::VECTOR_EXTENSIONS;
 use crate::plan_completion::TRANSFORM_POINT;
 use crate::raster_path::RASTER_EXTENSIONS;
 use crate::registry::{
-    Registry, RegistryError, INVENTORY, LAYER_NAME_FIELD, ORDERS_FIELD, PROTOCOL_VERSION,
+    Registry, RegistryError, INVENTORY, LAYER_NAME_FIELD, LAYER_STYLE_FIELD, ORDERS_FIELD,
+    PROTOCOL_VERSION,
 };
 use crate::style::spec::RESULT_RAMP_KIND;
 
@@ -866,13 +867,16 @@ impl<'a> Session<'a> {
                 map.remove(name);
             }
         }
-        // Le nom de la couche posée n'est jamais celui de l'appelant : le noyau le compose, hors
-        // du journal (bogue 12, AD-10). Donné, c'est un paramètre inconnu, refusé sans ligne.
-        if params.get(LAYER_NAME_FIELD).is_some() {
-            return Err(RegistryError::InvalidParams(format!(
-                "unknown field `{LAYER_NAME_FIELD}`: le nom de la couche est composé par le noyau"
-            ))
-            .into());
+        // Le nom et le style par défaut de la couche posée ne sont jamais ceux de l'appelant : le
+        // noyau les compose, hors du journal (bogues 12 et 13, AD-5, AD-10). Donnés, ce sont des
+        // paramètres inconnus, refusés sans ligne.
+        for field in [LAYER_NAME_FIELD, LAYER_STYLE_FIELD] {
+            if params.get(field).is_some() {
+                return Err(RegistryError::InvalidParams(format!(
+                    "unknown field `{field}`: la couche posée est nommée et stylée par le noyau"
+                ))
+                .into());
+            }
         }
         // Un carroyage MGRS : sa zone et ses carrés de 100 km sont ceux du noyau, d'après
         // l'emprise du projet lue auprès de QGIS, jamais ceux de l'appelant ; ils sont
@@ -934,14 +938,15 @@ impl<'a> Session<'a> {
             }
         }
 
-        // Le nom lisible de la couche que l'ordre pose, composé par le noyau : champ caché de
-        // l'ordre, jamais journalisé (bogue 12). Même composition au rejeu.
-        let mut layer_name = None;
+        // Le nom lisible et le style par défaut de la couche que l'ordre pose, composés par le
+        // noyau : champs cachés de l'ordre, jamais journalisés (bogues 12 et 13). Même
+        // composition au rejeu.
+        let mut placed = PlacedLayer::default();
         if spec.runs_in == Some(crate::registry::RunsIn::Qgis) {
             let journal = self.journal_path();
             let (router, seen) = (&self.router, self.step_inventory.take());
             // Une annulation pendant cette lecture arrête la commande, sans ligne au journal.
-            layer_name = layer_name_of(
+            placed = placed_layer_of(
                 self.registry,
                 id,
                 &logged,
@@ -954,7 +959,7 @@ impl<'a> Session<'a> {
             )?;
         }
 
-        let outcome = self.router.call_with_layer_name(id, exec, layer_name);
+        let outcome = self.router.call_placing(id, exec, placed);
         // Un résultat de l'extension qui ne suit pas le schéma de sa commande n'est pas une
         // étape : rien n'est écrit, la numérotation ne bouge pas (AD-27).
         if let Err(e) = &outcome {
@@ -1149,35 +1154,48 @@ fn produced_steps(registry: &Registry, lines: &[Value]) -> HashMap<String, usize
     produced
 }
 
-/// Nom lisible de la couche que pose l'ordre `id` (paramètres journalisés `logged`) à l'étape
-/// `step` ; `None` s'il n'en pose pas. Pose une couche : une commande déléguée qui écrit une
-/// sortie et dont le résultat porte un `layer_id` (son geste ajoute la couche au projet, comme
-/// `analysis.buffer` ; pas `data.convert`, qui n'écrit qu'un fichier), ou une ouverture dictée
-/// d'un repère `out:k.n`, nommée d'après la ligne `k` du journal et son étape. `lines` rend les lignes du
-/// journal (l'étape 1 en premier) ; `inventory` lit l'inventaire du projet, hors du journal,
-/// appelé seulement si une couche de l'utilisateur est citée : une lecture ratée (`Ok(None)`)
-/// donne un nom sans nom de couche ; seule une annulation (`Err`) est rendue, pour arrêter la
-/// commande. Partagé par l'exécution et le rejeu.
-pub(super) fn layer_name_of(
+/// Nom lisible et style par défaut de la couche que pose l'ordre `id` (paramètres journalisés
+/// `logged`) à l'étape `step` ; vides s'il n'en pose pas. Pose une couche : une commande déléguée
+/// qui écrit une sortie et dont le résultat porte un `layer_id` (son geste ajoute la couche au
+/// projet, comme `analysis.buffer` ; pas `data.convert`, qui n'écrit qu'un fichier), ou une
+/// ouverture dictée d'un repère `out:k.n`, nommée et stylée d'après la ligne `k` du journal et
+/// son étape. Le style vient de `crate::style::layer::default_style` (bogue 13) : `None` pour une
+/// commande sans style par défaut, et toujours pour `layer.open_raster` (un raster garde son style
+/// de résultat dicté). `lines` rend les
+/// lignes du journal (l'étape 1 en premier) ; `inventory` lit l'inventaire du projet, hors du
+/// journal, appelé seulement si une couche de l'utilisateur est citée : une lecture ratée
+/// (`Ok(None)`) donne un nom sans nom de couche ; seule une annulation (`Err`) est rendue, pour
+/// arrêter la commande. Partagé par l'exécution et le rejeu.
+pub(super) fn placed_layer_of(
     registry: &Registry,
     id: &str,
     logged: &Value,
     step: usize,
     lines: impl FnOnce() -> Vec<Value>,
     inventory: impl FnOnce() -> Result<Option<Value>, RegistryError>,
-) -> Result<Option<String>, RegistryError> {
+) -> Result<PlacedLayer, RegistryError> {
     Ok(match compose_inputs(registry, id, logged, step, lines) {
-        Some((id, params, step, mut names)) => {
+        Some((source, params, step, mut names)) => {
             if !crate::layer_name::user_layers(&params, &names).is_empty() {
                 if let Some(found) = inventory()? {
                     names.layers = crate::layer_name::inventory_names(&found);
                 }
             }
-            Some(crate::layer_name::compose(
-                registry, &id, &params, step, &names,
-            ))
+            // Un style par défaut va à une couche vecteur seulement : jamais à un raster ouvert,
+            // qui garde le style de résultat dicté et journalisé.
+            let style = if id == OPEN_RASTER {
+                None
+            } else {
+                crate::style::layer::default_style(&source, &params)
+            };
+            PlacedLayer {
+                name: Some(crate::layer_name::compose(
+                    registry, &source, &params, step, &names,
+                )),
+                style,
+            }
         }
-        None => None,
+        None => PlacedLayer::default(),
     })
 }
 
@@ -1192,7 +1210,7 @@ pub(super) fn naming_inventory(router: &Router, id: &str) -> Result<Option<Value
 }
 
 /// Commande, paramètres, étape et entrées connues du nom de la couche que pose l'ordre `id` ;
-/// `None` s'il n'en pose pas (voir `layer_name_of`).
+/// `None` s'il n'en pose pas (voir `placed_layer_of`).
 fn compose_inputs(
     registry: &Registry,
     id: &str,

@@ -549,11 +549,11 @@ impl<'a> Replay<'a> {
                     map.insert(name.clone(), inventory);
                 }
             }
-            // Le nom de la couche posée, recomposé comme à l'origine, d'après les paramètres et
-            // les lignes du journal ; jamais comparé (bogue 12).
+            // Le nom et le style par défaut de la couche posée, recomposés comme à l'origine,
+            // d'après les paramètres et les lignes du journal ; jamais comparés (bogues 12 et 13).
             // Ids d'origine liés aux neufs, dans la ligne comme dans les lignes d'avant : une couche
             // posée par une étape se reconnaît, une couche de l'utilisateur se lit à l'inventaire.
-            let mut layer_name = None;
+            let mut placed = PlacedLayer::default();
             if spec.runs_in == Some(crate::registry::RunsIn::Qgis) {
                 let mut logged = line.get("params").cloned().unwrap_or_else(|| json!({}));
                 substitute(&mut logged, &bound);
@@ -567,13 +567,13 @@ impl<'a> Replay<'a> {
                         })
                         .collect()
                 };
-                layer_name = layer_name_of(self.registry, id, &logged, step, earlier, || {
+                placed = placed_layer_of(self.registry, id, &logged, step, earlier, || {
                     naming_inventory(router, id)
                 })
                 .map_err(|e| ErrorReport::from(e).at_step(step))?;
             }
             let outcome = router
-                .call_with_layer_name(id, exec, layer_name)
+                .call_placing(id, exec, placed)
                 .and_then(|value| take_orders(spec, value).map(|(value, _)| value));
             // La couche est dans le projet même si l'étape diverge : on s'en souvient.
             if let Some(new) = outcome

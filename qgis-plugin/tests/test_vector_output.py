@@ -24,6 +24,7 @@ class FakeBackend:
         self.bad = set(bad)
         self.read_as = read_as
         self.expected = []
+        self.styled = []
 
     def add_vector(self, path, name, expected_crs):
         self.expected.append(expected_crs)
@@ -32,6 +33,10 @@ class FakeBackend:
         layer_id = "vector_%d" % (len(self.layers) + 1)
         self.layers.append((layer_id, path, name))
         return layer_id, self.read_as
+
+    def apply_default_style(self, layer_id, raw):
+        self.styled.append((layer_id, raw))
+        return True
 
 
 def run(gesture, params):
@@ -74,6 +79,21 @@ class LayerOpenVectorTest(unittest.TestCase):
             result, {"layer_id": "vector_1", "name": "1-terrain.peaks", "crs": "EPSG:2154"}
         )
         self.assertEqual(backend.layers, [("vector_1", self.points, "Points hauts (étape 1)")])
+
+    def test_the_default_style_given_by_the_core_is_applied_after_the_layer_is_added(self):
+        # Bogue 13 : points orange cerclés de noir, passés tels quels au fond après l'ajout.
+        backend = FakeBackend()
+        style = {"style": {"kind": "single", "stroke": "#000000", "fill": "#fd8d3c"}}
+        result, error = run(self.gesture(backend), {"path": self.points, "layer_style": style})
+        self.assertIsNone(error)
+        self.assertEqual(result["layer_id"], "vector_1")
+        self.assertEqual(backend.styled, [("vector_1", style)])
+        # Sans le champ, ou sur un fichier illisible : rien n'est posé.
+        backend = FakeBackend()
+        run(self.gesture(backend), {"path": self.points})
+        backend_bad = FakeBackend(bad={self.points})
+        run(self.gesture(backend_bad), {"path": self.points, "layer_style": style})
+        self.assertEqual((backend.styled, backend_bad.styled), ([], []))
 
     def test_an_open_file_gets_a_new_layer(self):
         backend = FakeBackend()

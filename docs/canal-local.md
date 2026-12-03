@@ -152,6 +152,38 @@ journalisé (le rejeu s'arrête à cette étape).
   (`15-terrain.slope`) : il est journalisé et comparé au rejeu.
 - Une couche de l'utilisateur (`layer.add`) n'est jamais renommée.
 
+**Champ réservé `layer_style`** (bogue 13, 2026-12-03). Le même ordre porte, à côté de
+`layer_name`, un second champ caché `layer_style` quand la couche posée est un vecteur que le
+noyau sait styler : le style par défaut qu'il a composé d'après la commande et ses paramètres
+journalisés (pour une ouverture dictée `out:k.n`, d'après la commande de l'étape `k`). C'est une
+enveloppe `{"style": StyleSpec, "opacity"?: nombre}` : `style` suit exactement la forme de
+`layer.set_style` (catalogue, « Description de style ») ; `opacity`, de 0 à 1, est l'opacité de la
+couche, posée après le style (un `graduated` n'a pas d'opacité propre). Styles composés :
+
+| Commande | Style |
+|---|---|
+| `analysis.select_by_attribute`, `analysis.intersect`, `analysis.nearest` | mise en évidence : `single`, contour rouge sombre épais (0,8 mm), sans remplissage : la carte reste visible dedans |
+| `analysis.buffer`, `analysis.isochrone`, `analysis.difference`, `analysis.dissolve` | zone : `single`, voile bleu léger à 0,5, contour bleu |
+| `analysis.count_points_in_polygon`, `analysis.sum_line_lengths`, `raster.zonal_statistics`, `analysis.area` | mesure : `graduated` jaune → rouge, Jenks, 5 classes, sur le champ écrit (`NUMPOINTS`, ou `SUMWEIGHT` avec `weight_field`, `length_m`, `_mean`, `area_m2`/`area_ha`), couche à 0,7 |
+| `network.shortest_path`, `terrain.least_cost_path`, `raster.contour`, `network.prepare` | ligne : `single`, trait violet de 0,8 mm |
+| `terrain.peaks` | points : `single`, orange cerclé de noir |
+
+Les autres commandes (`data.reproject`, `raster.polygonize`, `analysis.join_table`…) ne reçoivent
+pas ce champ : la couche garde le rendu d'avant. Les rasters de résultat gardent leur
+`layer.set_style` dicté et journalisé.
+
+- Même régime que `layer_name` : **hors schéma**, ajouté après la validation pour l'exécutant
+  QGIS seul ; donné par un appelant, c'est un paramètre inconnu, refusé `registry.invalid_params`
+  sans ligne au journal ; **jamais journalisé** ; le rejeu le recompose de la même façon. Aucune
+  ligne `layer.set_style` n'est ajoutée au journal : les numéros d'étape ne bougent pas.
+- Les enveloppes, une par sorte, sont dans `fixtures/default-styles.json`, vérifié des deux côtés.
+- L'extension l'applique avec le code de `layer.set_style`, juste après avoir posé la couche, sans
+  rien décider (AD-5). Absent, mal formé, refusé (forme inconnue, géométrie inattendue, champ
+  absent ou sans valeurs à classer) : la couche garde son rendu d'avant, et l'étape réussit quand
+  même. Ce n'est jamais une erreur de l'ordre ; la cause est écrite au journal des messages de
+  QGIS (onglet « Cassini », avertissement).
+- Un `layer.set_style` ultérieur sur la couche remplace ce style.
+
 Le code d'une erreur d'extension doit suivre `^qgis\.[a-z][a-z0-9_]*$`, 64 caractères au plus.
 Tout autre code (par exemple `registry.cancelled` ou `session.busy`, réservés au noyau) est remplacé
 par `order.failed` : le message garde alors le code reçu entre guillemets, borné à 200 caractères.
