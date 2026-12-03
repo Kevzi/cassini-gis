@@ -17,7 +17,9 @@
 
 use serde_json::{json, Value};
 
-use super::result::RESULT_OPACITY;
+/// Opacité des mesures vectorielles par zone (décompte, somme, statistiques, surface) : des zones
+/// qui couvrent souvent toute l'emprise ; la carte doit rester lisible dessous (bogue 16).
+pub const MEASURE_OPACITY: f64 = 0.45;
 use super::spec::{ColorRamp, GraduatedMethod, StyleSpec};
 use super::table::ramp;
 
@@ -215,7 +217,7 @@ pub fn default_style(id: &str, params: &Value) -> Option<Value> {
                     width_mm: Some(width::MEASURE),
                     max_scale: None,
                 },
-                Some(RESULT_OPACITY),
+                Some(MEASURE_OPACITY),
             )
         }
     };
@@ -333,7 +335,7 @@ mod tests {
                         (ramp.from.as_str(), ramp.to.as_str()),
                         ("#ffffcc", "#800026")
                     );
-                    assert_eq!(envelope["opacity"], json!(0.7), "{id}");
+                    assert_eq!(envelope["opacity"], json!(MEASURE_OPACITY), "{id}");
                 }
                 (LayerKind::Measure, _) => panic!("{id} : dégradé attendu"),
                 (_, StyleSpec::Single { .. }) => assert!(envelope.get("opacity").is_none()),

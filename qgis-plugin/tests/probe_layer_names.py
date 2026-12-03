@@ -326,8 +326,8 @@ def check_styles():
         print("Décompte : %d classes %s" % (len(colors), colors))
         if len(colors) < 2 or colors[0] != "#ffffcc" or colors[-1] != "#800026":
             faults.append("décompte : classes %s, attendu de #ffffcc à #800026" % colors)
-    if abs(count.opacity() - 0.7) > 1e-6:
-        faults.append("décompte : opacité de couche %.2f, attendu 0,7" % count.opacity())
+    if abs(count.opacity() - MEASURE["opacity"]) > 1e-6:
+        faults.append("décompte : opacité de couche %.2f, attendu %.2f" % (count.opacity(), MEASURE["opacity"]))
     unusable = layer_of("12-analysis.buffer")
     if unusable is not None and (
         isinstance(unusable.renderer(), QgsGraduatedSymbolRenderer) or abs(unusable.opacity() - 1.0) > 1e-6
