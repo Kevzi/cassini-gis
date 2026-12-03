@@ -1225,7 +1225,8 @@ l'arbre Windows des essais (`CASSINI-nuit`) sur ce commit.
 
 Les valeurs d'un champ texte sont triées, comme le produit les rend. `unloaded_files` est
 vide sauf quand la famille ouvre un fichier (`ouverture`, avec parfois un second fichier à ne
-pas ouvrir) : dans QGIS, l'extension ne parcourt pas le disque. Un inventaire sur trois prend
+pas ouvrir) : dans QGIS, l'extension ne parcourt pas le disque, et le noyau liste au plus 5
+fichiers du dossier du projet (bug 11). Un inventaire sur trois prend
 les formes que rend `core/src/agent_inventory.rs` depuis QGIS : raster sans `feature_count`,
 couche temporaire sans `source`, SCR qui n'est pas EPSG (couche ou projet sans `epsg`), table
 de distraction sans géométrie (`geometry: null` sur un vecteur), projet non enregistré (sans
@@ -1721,7 +1722,18 @@ aucun fichier.
   `MultiPolygon`) ; sans géométrie ou inconnue, `null` ;
 - raster : `geometry: null`, `fields: []`, et pas de `feature_count`, que QGIS n'a pas pour un
   raster (c'est le seul écart de forme avec le générateur, qui en tire un au hasard) ;
-- `unloaded_files` vaut toujours `[]`.
+- `unloaded_files` (bug 11, 2026-12-03) : l'extension n'en dit rien ; le noyau liste, en
+  lecture seule, les fichiers de données du dossier du projet (et de ses sous-dossiers jusqu'à
+  3 niveaux, 5 000 entrées lues au plus ; ni entrée cachée, ni dossier `*.cassini`, ni lien
+  symbolique ; extensions `gpkg`, `shp`, `geojson`, `parquet`, `csv`, `tif`, `tiff`, `asc`,
+  `img`, `jp2`, `vrt`, casse ignorée ; chemin de plus de 200 caractères écarté), sans ceux déjà
+  ouverts (même chemin qu'une `source` raster, même nom de fichier qu'une `source` vecteur). Il
+  en montre **au plus 5** (l'entraînement en montre 0 à 2), `{"path", "kind"}`, chemins relatifs
+  au dossier du projet en séparateurs `/` : d'abord ceux dont le chemin partage le plus de mots
+  avec la demande, puis par ordre des chemins. Ils comptent dans les budgets de la vue.
+  `project.inventory` brut (IA externe) et le journal n'en portent rien. Dans `plan.propose`, un
+  garde-fou d'AD-23 change en question `guard` tout `layer.add` dont le fichier n'est ni montré
+  au modèle ni écrit dans la demande.
 - fuseau du projet (2026-11-08) : `utm_epsg` est le code EPSG du fuseau UTM normal du centre
   de `extent.lonlat` (l'emprise en degrés WGS84, reprojetée par QGIS), 326xx au nord, 327xx au
   sud ; le noyau ne convertit aucune coordonnée (AD-19). Le centre décide quand l'emprise

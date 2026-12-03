@@ -2909,8 +2909,9 @@ impl Builder {
 
     /// Termine l'inventaire : distractions par défaut, ordre mélangé. Les fichiers non ouverts
     /// sont ceux que la famille a posés (`add_file`), plus le MNT non ouvert qu'`add_dem` pose
-    /// parfois : dans QGIS, l'extension ne parcourt pas le disque et `unloaded_files` est vide,
-    /// mais l'inventaire de l'épreuve en porte un (`mnt_zone_nord.tif`), qu'aucun plan ne cite.
+    /// parfois : dans QGIS, l'extension ne parcourt pas le disque, mais le noyau liste au plus 5
+    /// fichiers de données du dossier du projet dans `unloaded_files` (bug 11), et l'inventaire de
+    /// l'épreuve en porte un (`mnt_zone_nord.tif`), qu'aucun plan ne cite.
     ///
     /// Une part des inventaires prend les formes que rend le produit depuis QGIS
     /// (`core/src/agent_inventory.rs`, clé absente plutôt que `null`) : raster sans nombre

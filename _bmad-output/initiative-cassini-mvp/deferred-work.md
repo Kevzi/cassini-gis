@@ -1493,3 +1493,12 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
   summary: Sur une page d'atlas, une couche repliée sur une seule classe sort de la légende quand cette classe est absente de la page, même si d'autres classes de la couche y sont dessinées ; une image RVB (repliée sur son seul nom, sans nœud) n'y figure jamais.
   evidence: Le filtre de la légende sur la carte, remis pour l'atlas, travaille sur les nœuds gardés par le repli (un seul par couche, choisi sur l'emprise de départ). Un choix de nœud par page demanderait une légende recalculée à chaque page, que l'algorithme d'atlas de QGIS (qui copie la mise en page) ne permet pas depuis l'extension ; à trancher avec le propriétaire (atlas non replié, nœud d'image dédié).
 
+- source_plan: `_bmad-output/backlog/bug-le-modele-ne-voit-jamais-les-fichiers-poses-a-cote-du-projet-plan.md`
+  summary: Le garde-fou des fichiers (bug 11) ne contrôle que `layer.add` ; un fichier inventé par le modèle pour `data.convert_raster` passe sans question.
+  evidence: relecture du 2026-12-03 (edge-case-hunter) ; l'intention figée du bug 11 limite le garde-fou à `layer.add`.
+- source_plan: `_bmad-output/backlog/bug-le-modele-ne-voit-jamais-les-fichiers-poses-a-cote-du-projet-plan.md`
+  summary: Durée non mesurée du parcours `data_files` (jusqu'à 5 000 entrées, à chaque proposition et au préchauffage) sur un dossier de projet en partage réseau ou synchronisé (OneDrive).
+  evidence: maybe-false, gravité medium non vérifiée ; à trancher en chronométrant `data_files` sur un partage réseau.
+- source_plan: `_bmad-output/backlog/bug-le-modele-ne-voit-jamais-les-fichiers-poses-a-cote-du-projet-plan.md`
+  summary: Ré-entraînement civil pour apprendre à ouvrir un fichier de `unloaded_files` désigné par des mots (« ajoute les limites des cantons ») ; le jeu actuel ne montre des fichiers que dans 4 % des exemples (2 au plus) et n'en ouvre un non écrit que 14 fois.
+  evidence: mesure du générateur graine 1, 2026-12-03 ; le produit montre désormais jusqu'à 5 fichiers (bug 11), le garde-fou empêche seulement l'invention.
