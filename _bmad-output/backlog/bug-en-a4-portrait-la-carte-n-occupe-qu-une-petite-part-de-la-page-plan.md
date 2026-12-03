@@ -3,7 +3,7 @@ title: "En portrait, la carte du PDF occupe l'essentiel de la page, la légende 
 type: 'bugfix'
 ticket: '5'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '73ed876fee470f6f32b300785932c52e6da2bce0'
 route: 'full'
 route_source: 'auto'

@@ -3,7 +3,7 @@ title: "Chaque page de l'atlas PDF situe l'entité dans son terrain, avec une ba
 type: 'bugfix'
 ticket: '4'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '91c17397d9c21633f7f99f676d969d3517aeaa11'
 route: 'full'
 route_source: 'auto'

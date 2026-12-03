@@ -3,7 +3,7 @@ title: 'Une couche de polygones ajoutée se range avec les surfaces et laisse vo
 type: 'bugfix'
 ticket: '3'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '4801b20628859d7961abb006c63e1a7a635665a2'
 route: 'full'
 route_source: 'auto'

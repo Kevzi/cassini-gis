@@ -3,7 +3,7 @@ title: 'La légende du PDF garde un symbole par couche sur un projet chargé'
 type: 'bugfix'
 ticket: '1'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: 'c9f978161e2f5603486889f63d096b3a1bc0eb25'
 route: 'full'
 route_source: 'auto'

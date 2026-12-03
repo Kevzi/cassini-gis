@@ -3,7 +3,7 @@ title: "La barre d'échelle d'un PDF A3 carroyé en MGRS : non reproduit, gardé
 type: 'bugfix'
 ticket: '8'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: 'c3abff565ad2cf2d2408afce7b9b6fd383e8a483'
 route: 'oneshot'
 route_source: 'auto'

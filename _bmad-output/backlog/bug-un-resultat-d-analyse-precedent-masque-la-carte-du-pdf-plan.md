@@ -3,7 +3,7 @@ title: "Un résultat d'analyse en polygones se range avec les surfaces et laisse
 type: 'bugfix'
 ticket: '7'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '5d240b7655dfa5cf5e92db9d1759c4c2da950a02'
 route: 'oneshot'
 route_source: 'auto'

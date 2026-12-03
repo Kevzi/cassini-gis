@@ -3,7 +3,7 @@ title: "La légende du PDF : atlas filtré par page, image RVB sans carré rouge
 type: 'bugfix'
 ticket: '10'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: 'f3a26b9bec5c52145b14b03eee0da648c9489972'
 route: 'oneshot'
 route_source: 'auto'

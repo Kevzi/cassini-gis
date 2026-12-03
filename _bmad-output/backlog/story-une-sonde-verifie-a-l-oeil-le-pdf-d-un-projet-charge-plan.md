@@ -3,7 +3,7 @@ title: "Une sonde vérifie à l'œil le PDF d'un projet chargé, rendu avec les 
 type: 'chore'
 ticket: '6'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: 'adc8fee7e383fe4978cce1547bf2df80054a8016'
 route: 'full'
 route_source: 'auto'

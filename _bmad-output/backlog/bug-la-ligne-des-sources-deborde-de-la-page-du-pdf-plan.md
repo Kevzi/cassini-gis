@@ -3,7 +3,7 @@ title: "La ligne des sources du PDF tient dans son cadre, abrégée au besoin"
 type: 'bugfix'
 ticket: '9'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '98573a1486b653bd63127434ef21231a67906829'
 route: 'oneshot'
 route_source: 'auto'

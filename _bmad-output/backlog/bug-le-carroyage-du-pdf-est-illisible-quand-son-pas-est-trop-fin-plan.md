@@ -3,7 +3,7 @@ title: 'Le carroyage du PDF reste lisible quand son pas est fin pour la carte'
 type: 'bugfix'
 ticket: '2'
 created: '2026-12-03'
-status: 'built'
+status: done
 baseline_revision: '49c540b8dfdc57c7cca7159b694be6d35e83ec7d'
 route: 'full'
 route_source: 'auto'
