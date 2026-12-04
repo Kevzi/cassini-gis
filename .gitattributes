@@ -1,3 +1,8 @@
+# Fins de ligne : tout fichier texte est stocké en LF dans le dépôt, quelle que soit la
+# machine qui l'écrit (Windows écrit souvent en CRLF). Sans cette règle, une centaine de
+# fichiers paraissaient modifiés alors que seules leurs fins de ligne avaient changé.
+* text=auto
+
 # Les fixtures GeoJSON sont comparées octet par octet par les tests : jamais de conversion
 # des fins de ligne à la récupération (Windows, core.autocrlf).
 fixtures/*.geojson -text
