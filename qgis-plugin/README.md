@@ -40,6 +40,15 @@ fichier). Une ligne de la table est une chaîne fixe d'étapes avec sa `chain_ve
 (lancée par `check_extension.py`) refuse la liste noire du réseau, et l'annulabilité déduite de la
 chaîne est écrite dans `tests/table_annulable.json`, que `core/tests/catalogue.rs` confronte au registre.
 
+Sonde du `fid` répété entre deux étapes (bogue 21) sous le vrai QGIS (aucune donnée : lignes et zones
+synthétiques écrites en GeoPackage dans un dossier temporaire) :
+`python-qgis-ltr.bat qgis-plugin/tests/probe_repeated_fid.py` -> `RÉSULTAT : OK`. `network.prepare` sur un
+GeoPackage (en Lambert-93, puis en WGS84 avec retour au système de la couche) écrit sa sortie alors que la
+découpe recopie le `fid` sur chaque tronçon, et un `fid` aux valeurs uniques (`analysis.buffer`) reste en
+place. Deux `analysis.intersect` sur GeoPackage y servent de contrôle de non-régression : chaîne d'une seule
+étape, que la correction ne touche pas. Avec `--sans-correction`, la sonde montre l'échec d'avant
+(« UNIQUE constraint failed », `analysis.failed`).
+
 Sonde de bout en bout sous le vrai QGIS et le vrai binaire (fixture synthétique
 `fixtures/points-2154.csv` et `fixtures/reseau-grille-2154.geojson`, aucune donnée hors dépôt) : `cargo build --release` puis
 `python-qgis-ltr.bat qgis-plugin/tests/probe_end_to_end.py` -> `RÉSULTAT : OK`. Elle

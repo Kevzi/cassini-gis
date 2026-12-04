@@ -48,6 +48,40 @@ MAX_SOURCES = 50  # borne du schéma de sortie du noyau (AD-8), la même que `la
 _UNIT_TO_METERS = {"m": 1.0, "km": 1000.0}
 
 
+def null_to_none(value):
+    """None pour une valeur nulle de QGIS : None, ou un objet dont `isNull()` est vrai (le QVariant nul
+    que la liaison Qt de QGIS 3 rend pour un attribut NULL) ; la valeur elle-même sinon."""
+    if value is None:
+        return None
+    is_null = getattr(value, "isNull", None)
+    if callable(is_null) and is_null():
+        return None
+    return value
+
+
+def fid_to_drop(names, values_of):
+    """Nom du champ `fid` (comparé sans la casse) à retirer d'une couche temporaire de la chaîne,
+    ou None (bogue 21).
+
+    Une étape qui coupe une entité en plusieurs (découpe, intersection) recopie le `fid` de l'entité
+    d'origine sur chaque morceau ; l'étape suivante qui écrit un GeoPackage échoue alors sur
+    « UNIQUE constraint failed: fid ». Le champ n'est à retirer que si une valeur non nulle s'y
+    répète : un `fid` aux valeurs uniques est gardé. `values_of(nom)` rend les valeurs du champ ;
+    il n'est appelé que si la couche a un tel champ.
+    """
+    name = next((n for n in names if str(n).lower() == "fid"), None)
+    if name is None:
+        return None
+    seen = set()
+    for value in values_of(name):
+        if value is None:
+            continue
+        if value in seen:
+            return name
+        seen.add(value)
+    return None
+
+
 def _distance_in_meters(distance):
     """Distance `{value, unit}` en mètres ; le noyau a déjà vérifié qu'elle est positive."""
     try:
@@ -1864,6 +1898,28 @@ class QgisBackend(_ReadBackend):
 
         return QgsProcessingUtils.mapLayerFromString(reference, handle.context)
 
+    def drop_repeated_fid(self, layer):
+        """Retire de la couche temporaire `layer` son champ `fid` si ses valeurs se répètent (règle
+        `fid_to_drop`, bogue 21). Vrai si le champ a été retiré, faux s'il n'y avait rien à retirer,
+        None si un `fid` répété a été trouvé mais que le retrait a été refusé. Jamais appelé sur la
+        couche de l'utilisateur ni sur la sortie finale : seulement entre deux étapes d'une chaîne."""
+        from qgis.core import Qgis, QgsFeatureRequest
+
+        def values_of(name):
+            request = QgsFeatureRequest()
+            request.setFlags(Qgis.FeatureRequestFlag.NoGeometry)
+            request.setSubsetOfAttributes([name], layer.fields())
+            return (null_to_none(feature[name]) for feature in layer.getFeatures(request))
+
+        name = fid_to_drop(layer.fields().names(), values_of)
+        if name is None:
+            return False
+        index = layer.fields().indexOf(name)
+        if index < 0 or not layer.dataProvider().deleteAttributes([index]):
+            return None
+        layer.updateFields()
+        return True
+
     def counts_of(self, layer, count_field, label_field, limit, weight_field=None):
         """Triplets (étiquette, décompte, somme pondérée) des `limit` premières entités, et si la
         couche en a plus. La somme est None sans `weight_field`, 0 si elle est nulle.
@@ -2576,6 +2632,14 @@ class ProcessingGesture:
         temporary = backend.temporary_layer(self._handle, reference) if reference else None
         if temporary is None:
             raise GestureError(FAILED, current.get("nothing", "L'étape intermédiaire de l'analyse n'a rien rendu."))
+        # Un `fid` recopié sur plusieurs morceaux ferait échouer l'écriture d'un GeoPackage plus loin
+        # (bogue 21) : retiré ici, sur la seule couche temporaire.
+        if backend.drop_repeated_fid(temporary) is None:
+            raise GestureError(
+                FAILED,
+                "Le champ fid en double de la couche intermédiaire n'a pas pu être retiré : "
+                "l'écriture du GeoPackage échouerait.",
+            )
         empty = (following.get("guard") or {}).get("empty")
         if empty and backend.feature_count(temporary) == 0:
             code, message = empty
