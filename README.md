@@ -252,18 +252,20 @@ géocodage sur la Base Adresse Nationale. L'isochrone sur un réseau en degrés 
 terrain sur un MNT en degrés se calculent désormais dans un système en mètres choisi par
 le noyau. Des identifiants restent réservés pour l'hydrologie et la couverture radio.
 
+**Réglé depuis la 0.1.7** : le plantage occasionnel de `cassini serve` dans la recette
+automatique (le noyau attend la fin du préchauffage du modèle avant de s'arrêter), et
+`cassini plan` avec les mesures du modèle, qui voient désormais les fichiers voisins du projet
+et le garde-fou des fichiers comme dans QGIS (`cassini plan --project`).
+
 **En cours**, dans cet ordre :
 
-1. un plantage occasionnel de `cassini serve` dans la recette automatique ;
-2. `cassini plan` et les mesures du modèle, qui doivent voir les fichiers voisins et le
-   garde-fou comme dans QGIS ;
-3. la vérification d'un plan qui lit un GeoTIFF pas encore ouvert, et le calcul de durée
+1. la vérification d'un plan qui lit un GeoTIFF pas encore ouvert, et le calcul de durée
    sur un réseau ;
-4. `network.prepare` sur un réseau tiré d'OpenStreetMap ;
-5. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
-6. la légende de l'atlas (couche perdue, image en couleurs absente) ;
-7. les avertissements en trop au rejeu des anciens journaux ;
-8. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
+2. `network.prepare` sur un réseau tiré d'OpenStreetMap ;
+3. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
+4. la légende de l'atlas (couche perdue, image en couleurs absente) ;
+5. les avertissements en trop au rejeu des anciens journaux ;
+6. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
    modèle, qui profitera de toutes les corrections précédentes.
 
 **Prévu ensuite** : le choix automatique des couches de contexte du PDF, et une option
