@@ -2785,6 +2785,22 @@ impl Builder {
         path
     }
 
+    /// Ajoute un fichier non ouvert du thème `key` au chemin `path`, écrit par la famille (sous-
+    /// dossier, qualificatif du nom). Plusieurs fichiers d'un même thème peuvent coexister (deux
+    /// dalles de MNT) ; le groupe ne doit être pris ni par une couche ni par une exclusion.
+    pub fn add_file_at(&mut self, key: &str, path: &str) {
+        let t = theme(key);
+        assert!(
+            !self.excluded.contains(&t.group)
+                && !self.layers.iter().any(|l| l.theme.group == t.group),
+            "thème déjà pris : {key}"
+        );
+        self.files.push(File {
+            theme: t,
+            path: path.to_string(),
+        });
+    }
+
     /// Ajoute `n` couches de distraction (au plus) parmi les thèmes libres qui vérifient `pred`.
     pub fn distract(&mut self, rng: &mut Rng, n: usize, pred: impl Fn(&Theme) -> bool) {
         for _ in 0..n {

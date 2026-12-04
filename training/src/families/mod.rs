@@ -275,6 +275,14 @@ pub static FAMILIES: &[Family] = &[
         weight: 4,
         make: ouverture,
     },
+    // Story 25 : un fichier de `unloaded_files` désigné par un mot de son nom (« ouvre le MNT
+    // nord », « ajoute les gares »), GeoTIFF compris, ou deux, ou un mot ambigu ou absent (une
+    // question). Poids modeste, à côté d'`ouverture`.
+    Family {
+        name: "ouvrir_fichier_liste",
+        weight: 3,
+        make: ouvrir_fichier_liste,
+    },
     Family {
         name: "description",
         weight: 4,
