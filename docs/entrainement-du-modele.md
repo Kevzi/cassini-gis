@@ -2673,7 +2673,7 @@ engendrées, jamais recopiées d'une autre barre), sur l'inventaire de l'épreuv
 
 | Barre | Phrases | Fichier des phrases neuves | Refus attendus | Seuil |
 |---|---|---|---|---|
-| `echelle_utm_reel` | 8 + 36 = **44** | `ai/tests/echelle_utm_reel/phrases.json` (`EU01`…`EU36`) | 3 neufs : `atlas`, `export_image`/`image`, `distance_matrix` (devenu `travel_time` au ticket 36 de l'epic 10 : `analysis.distance_matrix` est livrée, EU36 demande une durée de trajet, que le registre ne calcule toujours pas) (le quatrième, `shortest_path`, EU34, est un plan depuis `network.shortest_path`, ticket 13 de l'epic 10) | ≥ 7/8 de réponses attendues arrondi vers le bas, soit **38/44** (86,4 %) |
+| `echelle_utm_reel` | 8 + 36 = **44** | `ai/tests/echelle_utm_reel/phrases.json` (`EU01`…`EU36`) | 2 : l'échelle d'un atlas (EU33, `missing_params` `layout.export_atlas:scale`, depuis le ticket 15 de l'epic 10) et `export_image`/`image` (EU35) ; `shortest_path` (EU34, ticket 13 de l'epic 10) et `travel_time` (EU36, bug 20 du backlog) sont devenus des plans de `network.shortest_path` | ≥ 7/8 de réponses attendues arrondi vers le bas, soit **38/44** (86,4 %) |
 | `terrain_reel` | 8 + 36 = **44** | `ai/tests/terrain_reel/phrases.json` (`TR01`…`TR36`) | 4 neufs : `flood`, `flow_accum`, `cut_fill`/`volume`, `solar`/`insolation` | ≥ 7/8 de réponses attendues arrondi vers le bas, soit **38/44** (86,4 %) |
 
 - `echelle_utm_reel` : exports à une échelle sous toutes ses écritures (« 1 : 2 500 », « 1/50 000e »,
@@ -2681,8 +2681,9 @@ engendrées, jamais recopiées d'une autre barre), sur l'inventaire de l'épreuv
   au bout d'une sélection, d'un tampon ou d'une isochrone ; isochrones depuis un point UTM 31N ou
   32N (est et nord écrits « E … / N … », nord avant l'est, « EPSG:32631 », relevé GPS
   et « UTM31N »), plus un itinéraire le plus court en voiture entre deux points UTM 31N (EU34,
-  `network.shortest_path`, ticket 13). Refus : atlas par commune, export en image, temps de trajet
-  entre deux points.
+  `network.shortest_path`, ticket 13) et le temps de trajet en voiture entre deux points UTM 31N
+  (EU36, même commande, qui rend la durée ; bug 20 du backlog). Refus : échelle d'un atlas par
+  commune, export en image.
 - `terrain_reel` : pentes en degrés ou en pourcentage (déclivité, inclinaison, raideur) ; lignes de
   vue et champs de vision, points en Lambert-93 seuls, hauteurs, rayon (au plus 2 500 m sur le MNT
   de 5 m), courbure ou réfraction écrits et jamais égaux au défaut ; 6 exports seuls sans le
@@ -2691,7 +2692,7 @@ engendrées, jamais recopiées d'une autre barre), sur l'inventaire de l'épreuv
   déblai/remblai, rayonnement solaire annuel. La crue est écrite sans cote ni rivière : une cote
   se ferait par `raster.reclassify` du MNT, une rivière absente de l'inventaire appellerait une
   question.
-- Mots-clés des refus : `atlas` n'en est plus un depuis le ticket 15 de l'epic 10 (`layout.export_atlas` est livrée ; EU33 refuse l'option `layout.export_atlas:scale`, l'atlas n'a pas d'échelle) ; `distance_matrix` n'en est plus un depuis le ticket 36 de l'epic 10 (`analysis.distance_matrix` est livrée ; EU36 nomme `travel_time`), `flood`
+- Mots-clés des refus : `atlas` n'en est plus un depuis le ticket 15 de l'epic 10 (`layout.export_atlas` est livrée ; EU33 refuse l'option `layout.export_atlas:scale`, l'atlas n'a pas d'échelle) ; `distance_matrix` n'en est plus un depuis le ticket 36 de l'epic 10 (`analysis.distance_matrix` est livrée), ni `travel_time` depuis le bug 20 du backlog (EU36 attend `network.shortest_path`, qui rend la durée), `flood`
   (`terrain.flood_extent`) et `flow_accum` (`terrain.flow_accumulation`) sont des morceaux
   d'identifiants planifiés ou réservés du catalogue ; `export_image`, `image`, `cut_fill`,
   `volume`, `solar` et `insolation` sont des mots-clés anglais choisis pour un futur identifiant,

@@ -714,9 +714,25 @@
     "id": "EU36",
     "phrase": "Donne le temps de trajet en voiture entre le point 451 000 / 5 409 000 et le point 457 000 / 5 401 000, UTM 31N.",
     "expected": {
-      "kind": "refusal",
-      "missing": [
-        "travel_time"
+      "kind": "calls",
+      "calls": [
+        {
+          "command": "network.shortest_path",
+          "params": {
+            "layer_id": "routes_09b3d7f2_6c18_4e5b_a0d9_3e41c8f25b67",
+            "start": {
+              "x": 451000,
+              "y": 5409000,
+              "epsg": 32631
+            },
+            "end": {
+              "x": 457000,
+              "y": 5401000,
+              "epsg": 32631
+            },
+            "mode": "car"
+          }
+        }
       ]
     }
   }

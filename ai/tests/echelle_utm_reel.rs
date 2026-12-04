@@ -15,12 +15,11 @@
 //! s'ajoutent 36 phrases neuves écrites à la main (`echelle_utm_reel/phrases.json`, schéma de
 //! `par_commande/phrases.json` sans `command`), soit 44 : exports à une échelle sous toutes ses
 //! écritures (page, orientation ou titre compris), exports au bout d'une sélection, d'un tampon ou
-//! d'une isochrone, isochrones depuis un point UTM 31N ou 32N, et 4 refus qui nomment dans
-//! `missing` ce qui manque au registre : un morceau d'un identifiant planifié du catalogue
-//! (`atlas` de `layout.export_atlas`, `shortest_path`) ou, sans identifiant
-//! au catalogue, des mots-clés anglais choisis pour un futur identifiant (`export_image`,
-//! `image`, `travel_time` depuis le ticket 36 de l'epic 10, qui livre `analysis.distance_matrix`) : le jour où un identifiant du registre contient un de ces mots, le refus devient
-//! faux et le test sans modèle nomme la phrase. Les attendus
+//! d'une isochrone, isochrones depuis un point UTM 31N ou 32N, et 2 refus qui nomment ce qui
+//! manque au registre : EU33, une option d'une commande livrée (`missing_params`, l'échelle d'un
+//! atlas), et EU35, `export_image`/`image` dans `missing`, mots-clés anglais choisis pour un futur
+//! identifiant : le jour où un identifiant du registre contient un de ces mots, le refus de EU35
+//! devient faux et le test sans modèle nomme la phrase. Les attendus
 //! passent tous les contrôles communs (`common::invalid`). Une seule comparaison pour les 44
 //! (`common::same_calls`) : titre d'export comparé exactement quand l'attendu en porte un, sinon
 //! libre mais non vide ; entier écrit en flottant ramené à l'entier. Un refus attendu compte
@@ -206,7 +205,7 @@ fn the_threshold_is_the_installed_level_and_the_goal_7_of_8_rounded_down() {
 }
 
 #[test]
-fn the_bar_has_40_to_50_sentences_with_at_least_3_refusals_naming_what_is_missing() {
+fn the_bar_has_40_to_50_sentences_with_at_least_2_refusals_naming_what_is_missing() {
     let all = all_phrases();
     assert!((40..=50).contains(&all.len()), "{} phrases", all.len());
     let mut ids = std::collections::BTreeSet::new();
@@ -222,7 +221,7 @@ fn the_bar_has_40_to_50_sentences_with_at_least_3_refusals_naming_what_is_missin
         .iter()
         .filter(|p| p["expected"]["kind"] == "refusal")
         .collect();
-    assert!(refusals.len() >= 3, "{} refus", refusals.len());
+    assert!(refusals.len() >= 2, "{} refus", refusals.len());
     for p in refusals {
         // Une commande absente (`missing`), ou une option qu'une commande livrée n'a pas
         // (`missing_params`, « commande:paramètre » : l'atlas n'a pas d'échelle).
@@ -269,7 +268,7 @@ fn an_invalid_expected_answer_or_a_wrong_refusal_is_named() {
     let v = broken.iter_mut().find(|p| p["id"] == "EU17").unwrap();
     v["expected"]["calls"][0]["params"]["value"] = json!("régionale");
     // Un refus qui dit absente une commande du registre.
-    let r = broken.iter_mut().find(|p| p["id"] == "EU36").unwrap();
+    let r = broken.iter_mut().find(|p| p["id"] == "EU35").unwrap();
     r["expected"]["missing"] = json!(["isochrone"]);
     let errors = common::invalid(&registry, &inventory, &broken);
     for (id, reason) in [
@@ -277,7 +276,7 @@ fn an_invalid_expected_answer_or_a_wrong_refusal_is_named() {
         ("U02", "le garde-fou des coordonnées refuse"),
         ("EU17", "valeur absente"),
         ("EU17", "le garde-fou des attributs refuse"),
-        ("EU36", "refus devenu faux"),
+        ("EU35", "refus devenu faux"),
     ] {
         assert!(
             errors
@@ -316,7 +315,7 @@ fn a_refusal_turns_red_when_its_command_reaches_the_registry() {
             tried += 1;
         }
     }
-    assert!(tried >= 3, "{tried} mots-clés essayés");
+    assert!(tried >= 2, "{tried} mots-clés essayés");
 }
 
 #[test]
