@@ -489,7 +489,12 @@ Recette manuelle de `layout.export_atlas` [ticket 15] (trois zones, ou toute cou
    réseau. Si toutes les couches cochées sont distantes : `layout.empty`, aucun fichier.
 4. Une couche de couverture sans entité : `layer.empty`. Un champ absent de la couche : `analysis.unknown_field`.
    Dans tous les cas, le projet ne garde aucune mise en page (celle de l'atlas n'y est que le temps du calcul).
-5. Sonde sous QGIS 3.44 : `"C:\Program Files\QGIS 3.44.15\bin\python-qgis-ltr.bat"
+5. Légende d'un atlas [bogue 24] : chaque page ne cite que ce qu'elle dessine. Quand la légende est trop longue,
+   elle se replie en texte plus petit et en colonnes, ses libellés coupés à la largeur d'une colonne, mais chaque couche y garde toutes ses classes : une couche
+   catégorisée figure sur une page par les classes que cette page dessine, même si sa première classe n'y est
+   pas, et une image en couleurs (RVB) garde « Rouge », « Vert », « Bleu ». L'export simple, lui, replie toujours
+   chaque couche sur une ligne (un symbole et son nom ; l'image RVB sur son seul nom).
+6. Sonde sous QGIS 3.44 : `"C:\Program Files\QGIS 3.44.15\bin\python-qgis-ltr.bat"
    qgis-plugin/tests/probe_atlas.py` doit finir par `RÉSULTAT : OK` ; de même `probe_atlas_framing.py` (cadrage
    et barre d'échelle page par page sur un fond d'image, puis un PDF de quatre pages dont le chemin est imprimé,
    à regarder).

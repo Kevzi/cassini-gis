@@ -1540,3 +1540,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-un-raster-ajoute-et-les-anciens-resultats-opaques-masquent-la-carte-plan.md`
   summary: Restes de la relecture `thorough` : l'atlas garde l'aplat des anciennes sorties (l'atlas de QGIS ne retrouve pas un clone) ; un fond en tuiles vectorielles, maillage ou nuage de points ne sert pas de repère au raster ajouté, qui passe sous lui ; un premier raster dans un groupe exclusif fait décocher l'un des deux ; les rasters de terrain du noyau (`raster_output.py`) se posent encore en tête ; `is_plain_fill` ignore couleur définie par les données, mode de fusion et effets ; l'échec du clone éclairci est silencieux ; l'exclusion des résultats du plan dans `compose` n'est couverte que par la règle pure.
   evidence: relecture `thorough` du bug 23 (edge-case-hunter, verification-gap).
+
+## Deferred from: bug 24 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-la-legende-d-une-page-d-atlas-perd-des-couches-plan.md`
+  summary: Restes de la relecture `thorough` : une page d'atlas dont la légende ne tient pas au plus petit essai est coupée sans avertissement (raster à classes nombreuses, que QGIS ne filtre pas sur la page) ; une image en couleurs à bandes inhabituelles montre les intitulés de bande de QGIS dans l'atlas ; une couche sans nœud de légende sort de l'atlas (préexistant) ; les sondes vérifient les pages par `seekTo` et non dans le PDF de `layout.export_atlas` ; la mesure sur 30 pages au plus allonge le montage d'un grand atlas (non chronométré).
+  evidence: relecture `thorough` du bug 24 (edge-case-hunter, verification-gap, blind-hunter).

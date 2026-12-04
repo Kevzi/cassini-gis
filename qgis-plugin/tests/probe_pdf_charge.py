@@ -867,7 +867,9 @@ def bar_labels(scalebar):
 
 
 def check_atlas_pages():
+    state.pop("legend_step", None)
     mounted = layout_export.mount_atlas(state["sites"], "Sites", "nom")
+    print("atlas : essai de légende retenu sur les pages %s" % (state.get("legend_step"),))
     try:
         atlas = mounted.layout.atlas()
         carte = [i for i in mounted.layout.items() if isinstance(i, QgsLayoutItemMap) and i.hasBackground()][0]
@@ -906,6 +908,25 @@ def check_atlas_pages():
         mounted.remove()
 
 
+def legend_inside(layout, legend):
+    """Bogue 24 : la légende dessinée sur la page reste dans sa place. Rend (dans la place, contenu
+    dans le cadre, détail) : le cadre de l'élément est dans la place de la légende (A4 paysage), et le
+    contenu que QGIS dessine (`legend_content_size`, filtre de la page compris) dans le cadre."""
+    legend.refresh()
+    if legend.resizeToContents():
+        legend.adjustBoxSize()
+    x, y, w, h = layout_export.page_frames(None)["legend"]
+    pos, rect = legend.positionWithUnits(), legend.rect()
+    cw, ch = layout_export.legend_content_size(layout, legend)
+    tol = 0.5
+    placed = (pos.x() >= x - tol and pos.y() >= y - tol and pos.x() + rect.width() <= x + w + tol
+              and pos.y() + rect.height() <= y + h + tol)
+    contained = cw <= rect.width() + tol and ch <= rect.height() + tol
+    detail = "cadre %.1f × %.1f mm à (%.1f, %.1f), contenu %.1f × %.1f mm, place %.0f × %.0f mm" % (
+        rect.width(), rect.height(), pos.x(), pos.y(), cw, ch, w, h)
+    return placed, contained, detail
+
+
 def check_atlas_legend(nom, layout, extent):
     """Bogue 10 : la légende de la page ne cite que des couches que la page dessine."""
     legend = [i for i in layout.items() if isinstance(i, QgsLayoutItemLegend)][0]
@@ -922,6 +943,9 @@ def check_atlas_legend(nom, layout, extent):
     check(10, "atlas « %s » : légende de %d couches, toutes dessinées sur la page" % (nom, len(rows)),
           rows and not absent and len(rows) < len(state["spatial"]), absent)
     check_band_labels("atlas « %s »" % nom, rows)
+    placed, contained, detail = legend_inside(layout, legend)
+    check(24, "atlas « %s » : légende dans sa place et dessinée entière (%s)" % (nom, detail),
+          placed and contained, detail)
 
 
 def page_count(path):

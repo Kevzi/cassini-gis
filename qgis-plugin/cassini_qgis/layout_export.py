@@ -420,7 +420,27 @@ def is_color_image(layer):
     )
 
 
-def collapse_legend(legend):
+def collapsed_node(kinds, kept, color_image, atlas):
+    """Règle du repli d'une couche de la légende, sans QGIS. `kinds` : la nature de chaque nœud
+    d'origine, dans l'ordre en place (« simple » pour un simple libellé, « symbol » pour un symbole
+    qui écrit son libellé, « other » pour une rampe ou une image) ; `kept` : les places de ces nœuds
+    que le filtre sur la carte a gardées. Rend None quand la couche garde tous ses nœuds — dans un
+    atlas (bogue 24 : le filtre de chaque page ne garde que ce qu'elle dessine, il ne faut donc pas
+    réduire la couche à un symbole choisi sur l'emprise de départ, ni ôter les canaux nommés d'une
+    image en couleurs) ; sinon `(place, libellé)` : la place du nœud gardé (None : le titre seul,
+    pour une image en couleurs ou une couche sans symbole) et s'il porte le nom de la couche."""
+    if atlas:
+        return None
+    if color_image:
+        return (None, False)
+    kept = set(kept)
+    index = next((i for i, k in enumerate(kinds) if i in kept and k != "simple"), None)
+    if index is None:
+        index = next((i for i, k in enumerate(kinds) if k != "simple"), None)
+    return (index, index is not None and kinds[index] == "symbol")
+
+
+def collapse_legend(legend, atlas=False):
     """Chaque couche de la légende réduite à une ligne : un symbole suivi du nom de la couche.
 
     Le symbole gardé est le premier nœud que le filtre sur la carte a laissé (une classe présente dans
@@ -432,7 +452,11 @@ def collapse_legend(legend):
     titre visible. Une couche sans aucun symbole, ou une image en couleurs (RVB, dont le premier
     nœud n'est que la bande rouge : bogue 10), garde son seul titre, visible. Le filtre sur la
     carte, qui ôterait une couche sans nœud, est levé (les couches que l'échelle masque sont déjà
-    hors de la légende) : à appeler après `settle_legend_filter`, qui a calculé les nœuds gardés."""
+    hors de la légende) : à appeler après `settle_legend_filter`, qui a calculé les nœuds gardés.
+
+    `atlas` (bogue 24) : aucune couche n'est réduite et le filtre reste posé ; chaque page d'atlas
+    le recalcule et ne garde que les nœuds qu'elle dessine (voir `collapsed_node`). Seuls le texte
+    et les colonnes réduits de l'essai de `fit_legend` replient alors la légende."""
     from qgis.core import (
         QgsLegendRenderer,
         QgsLegendStyle,
@@ -445,24 +469,28 @@ def collapse_legend(legend):
     model = legend.model()
     chosen = []
     for node in model.rootGroup().findLayers():
-        if is_color_image(node.layer()):
-            # Image en couleurs : son premier nœud n'est que sa bande rouge, un carré trompeur ;
-            # elle se dit par son seul nom (bogue 10 du backlog).
-            chosen.append((node, None, False))
-            continue
         original = list(model.layerOriginalLegendNodes(node))
-        kept = [n for n in model.layerLegendNodes(node) if not isinstance(n, QgsSimpleLegendNode)]
-        index = next((i for i, n in enumerate(original) if any(n is k for k in kept)), None)
-        if index is None:
-            index = next((i for i, n in enumerate(original) if not isinstance(n, QgsSimpleLegendNode)), None)
-        labelled = index is not None and isinstance(
-            original[index], (QgsSymbolLegendNode, QgsRasterSymbolLegendNode)
-        )
+        kinds = [
+            "simple" if isinstance(n, QgsSimpleLegendNode)
+            else "symbol" if isinstance(n, (QgsSymbolLegendNode, QgsRasterSymbolLegendNode))
+            else "other"
+            for n in original
+        ]
+        shown = list(model.layerLegendNodes(node))
+        kept = [i for i, n in enumerate(original) if any(n is k for k in shown)]
+        # Image en couleurs : son premier nœud n'est que sa bande rouge, un carré trompeur ;
+        # elle se dit par son seul nom (bogue 10 du backlog).
+        choice = collapsed_node(kinds, kept, is_color_image(node.layer()), atlas)
+        if choice is None:
+            continue  # atlas : la couche garde tous ses nœuds, le filtre de chaque page les trie
+        index, labelled = choice
         if index is not None:
             # Les nœuds « d'origine » sont déjà ceux de l'ordre en place (l'intitulé de bande ôté,
             # bogue 15) ; un ordre et un libellé se donnent, eux, par l'indice d'avant tout ordre.
             index = legend_node_index(node, index)
         chosen.append((node, index, labelled))
+    if atlas:
+        return  # filtre gardé : `mount_atlas` le veut recalculé à chaque page
     legend.setLegendFilterByMapEnabled(False)
     for node, index, labelled in chosen:
         QgsMapLayerLegendUtils.setLegendNodeOrder(node, [] if index is None else [index])
@@ -476,7 +504,7 @@ def collapse_legend(legend):
         model.refreshLayerLegend(node)
 
 
-def fit_legend(layout, legend, max_width, max_height, family=None):
+def fit_legend(layout, legend, max_width, max_height, family=None, atlas=False, pages=None):
     """Fait tenir la légende dans `max_width` × `max_height` mm (voir `LEGEND_STEPS`) et rend
     `(essai retenu, tient)`.
 
@@ -485,7 +513,16 @@ def fit_legend(layout, legend, max_width, max_height, family=None):
     borné à la colonne et la légende y est coupée (`tient` vaut False) : elle ne mord jamais sur les
     sources. Repliée, la légende n'est plus filtrée sur la carte : elle peut citer une couche sans
     objet dans le cadre (accepté) ; le symbole de chaque couche est pris parmi ceux que le filtre,
-    calculé juste avant le repli, a gardés."""
+    calculé juste avant le repli, a gardés.
+
+    `atlas` (bogue 24) : les essais repliés ne réduisent que le texte et les colonnes, chaque couche
+    garde tous ses nœuds et le filtre sur la carte reste posé (`collapse_legend`). Sur plusieurs
+    colonnes ou repliée, la légende coupe ses libellés à la largeur d'une colonne
+    (`atlas_wrap_width`). `pages` : appelable qui rend un itérable et, à chaque pas, a cadré la carte
+    sur une page de l'atlas ; chaque essai est mesuré sur ces pages (la plus grande largeur et la plus
+    grande hauteur), pas sur le cadrage de départ. Le cadre d'une légende d'atlas est toujours fixé à
+    toute sa place, `max_width` × `max_height` : une page dont la légende grandit encore n'agrandit
+    jamais le cadre sur les sources, elle y est coupée."""
     from qgis.core import QgsLayoutSize, QgsLegendStyle
 
     styles = (QgsLegendStyle.Style.Title, QgsLegendStyle.Style.Group,
@@ -506,17 +543,37 @@ def fit_legend(layout, legend, max_width, max_height, family=None):
         legend.setSymbolWidth(symbol[0] * shrink)
         legend.setSymbolHeight(symbol[1] * shrink)
         if collapsed and not state["collapsed"]:
-            collapse_legend(legend)
+            collapse_legend(legend, atlas)
             # Le modèle vient de changer : le recalcul est forcé avant de mesurer.
             settle_legend_filter(layout, legend)
             state["collapsed"] = True
         legend.setColumnCount(columns)
         legend.setSplitLayer(columns > 1)
-        return legend_content_size(layout, legend)
+        if atlas:
+            # Atlas (bogue 24) : chaque page trie ses nœuds et QGIS y rééquilibre les colonnes ; les
+            # libellés passent à la ligne à la largeur d'une colonne, pour que `columns` colonnes
+            # tiennent dans le cadre sur toutes les pages (0 : pas de retour à la ligne).
+            legend.setAutoWrapLinesAfter(
+                atlas_wrap_width(max_width, columns, legend.symbolWidth()) if collapsed or columns > 1 else 0
+            )
+        if pages is None:
+            return legend_content_size(layout, legend)
+        measured = []
+        for _ in pages():
+            settle_legend_filter(layout, legend)
+            measured.append(legend_content_size(layout, legend))
+        if not measured:
+            return legend_content_size(layout, legend)
+        return max(w for w, _ in measured), max(h for _, h in measured)
 
     step = choose_legend_step(measure, max_width, max_height)
     width, height = measure(step)  # l'essai retenu est celui qui reste posé
     fits = width <= max_width and height <= max_height
+    if atlas:
+        # Cadre fixe, toute la place de la légende : jamais agrandi par une page (bogue 24).
+        legend.setResizeToContents(False)
+        legend.attemptResize(QgsLayoutSize(max_width, max_height))
+        return step, fits
     if not fits:
         # Rien ne tient : cadre borné à la colonne, contenu coupé au cadre, jamais sur les
         # sources (sinon QGIS agrandirait la légende à son contenu en la dessinant).
@@ -538,6 +595,29 @@ def _decimals(interval):
 # Place, en mm, laissée dans la colonne de la légende autour du symbole et du texte, quand un nom
 # de résultat passe à la ligne (entrée 7.9).
 LEGEND_WRAP_MARGIN = 8.0
+# Largeur de texte, en mm, sous laquelle une légende d'atlas ne coupe plus ses libellés : une place
+# trop étroite pour ses colonnes garde au moins cette largeur (la légende y est alors coupée).
+ATLAS_WRAP_MIN = 5.0
+# Pages d'un atlas sur lesquelles la légende est mesurée, au plus (bogue 24).
+ATLAS_MEASURED_PAGES = 30
+
+
+def atlas_wrap_width(max_width, columns, symbol_width):
+    """Largeur, en mm, après laquelle un libellé de légende d'atlas passe à la ligne : celle d'une
+    des `columns` colonnes de `max_width` mm, moins le symbole et `LEGEND_WRAP_MARGIN` (bogue 24),
+    jamais sous `ATLAS_WRAP_MIN`."""
+    return max(ATLAS_WRAP_MIN, max_width / columns - symbol_width - LEGEND_WRAP_MARGIN)
+
+
+def atlas_sample(count, limit=ATLAS_MEASURED_PAGES):
+    """Indices des pages d'un atlas de `count` pages sur lesquelles la légende est mesurée : toutes
+    jusqu'à `limit`, sinon `limit` pages régulièrement espacées, la première et la dernière
+    comprises (toujours les mêmes pour un même atlas)."""
+    if count <= limit:
+        return list(range(count))
+    if limit <= 1:
+        return [0]
+    return sorted({round(i * (count - 1) / (limit - 1)) for i in range(limit)})
 
 # Propriétés posées sur une couche par `layer.set_style` (voir `style_gestures.py`), lues ici
 # pour la légende : le titre de la couche, le libellé de son premier nœud (le nom de bande d'un
@@ -1052,7 +1132,7 @@ class LayoutBackend(QgisBackend):
         }
 
     def compose(self, layers, title, sources_text, authid, box, scale=None, page=None, grid=None,
-                header=None, footer=None, focus=None, print_layout=False, ramp_clones=True):
+                header=None, footer=None, focus=None, print_layout=False, ramp_clones=True, atlas=False):
         """Monte la mise en page, sans l'exporter ni l'ajouter au gestionnaire du projet, rend
         `(mise en page, carte, éléments posés, avertissements)` ; les éléments sont les clés de
         `EXPECTED_ITEMS`, puis de `OPTIONAL_ITEMS` posés. `header`, `footer` : une ligne
@@ -1067,7 +1147,8 @@ class LayoutBackend(QgisBackend):
         si la grille ne peut pas être posée. C'est la seule mise en page de Cassini : l'export simple
         et l'atlas (`mount_atlas`) la montent ici. `print_layout` : une `QgsPrintLayout`, la seule
         que le gestionnaire de mises en page accepte et qui porte un atlas ; sinon une `QgsLayout`,
-        jamais ajoutée au gestionnaire (export simple)."""
+        jamais ajoutée au gestionnaire (export simple). `atlas` : la légende repliée garde tous les
+        nœuds de chaque couche, triés page par page par le filtre de QGIS (bogue 24, `fit_legend`)."""
         from qgis.core import (
             Qgis,
             QgsCoordinateReferenceSystem,
@@ -1340,10 +1421,16 @@ class LayoutBackend(QgisBackend):
             # se coupe à la largeur d'une des deux, sinon une seule colonne la prendrait toute.
             column = legend_width if legend_height >= legend_width else legend_width / 2
             legend.setAutoWrapLinesAfter(max(20.0, column - legend.symbolWidth() - LEGEND_WRAP_MARGIN))
-        # Relevés par les sondes : l'essai retenu, et s'il tient sans couper la légende.
-        self.legend_step, self.legend_fits = fit_legend(
-            layout, legend, legend_width, legend_height, family
-        )
+        # Relevés par les sondes : l'essai retenu, et s'il tient sans couper la légende. Un atlas
+        # fait tenir sa légende sur ses pages, une fois l'atlas posé (`mount_atlas`) : la place et
+        # la police sont gardées pour lui.
+        self.legend_place, self.legend_family = (legend_width, legend_height), family
+        if atlas:
+            self.legend_step, self.legend_fits = None, None
+        else:
+            self.legend_step, self.legend_fits = fit_legend(
+                layout, legend, legend_width, legend_height, family
+            )
 
         scalebar = QgsLayoutItemScaleBar(layout)
         scalebar.setLinkedMap(carte)
@@ -1848,7 +1935,7 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     try:
         layout, carte, placed, _ = backend.compose(
             layers, atlas_title(title, label_field), sources_text, crs, _padded(frame_box),
-            print_layout=True, ramp_clones=False,
+            print_layout=True, ramp_clones=False, atlas=True,
         )
         name = "cassini-atlas-%s" % uuid.uuid4().hex
         layout.setName(name)
@@ -1860,9 +1947,9 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
         carte.setAtlasDriven(True)
         carte.setAtlasScalingMode(QgsLayoutItemMap.AtlasScalingMode.Auto)
         carte.setAtlasMargin(ATLAS_MARGIN)
-        # Chaque page ne cite que ce qu'elle dessine (bogue 10) : le filtre de la légende sur la carte,
-        # levé par le repli de la légende, est remis ; QGIS le recalcule à chaque page. Une couche
-        # repliée sur une classe absente de la page en sort aussi (voir le deferred-work).
+        # Chaque page ne cite que ce qu'elle dessine (bogue 10) : le filtre de la légende sur la carte
+        # est posé ; QGIS le recalcule à chaque page. Repliée en mode atlas, la légende garde tous
+        # les nœuds de chaque couche (bogue 24) : la page en garde les classes qu'elle dessine.
         for item in layout.items():
             if isinstance(item, QgsLayoutItemLegend):
                 item.setLegendFilterByMapEnabled(True)
@@ -1887,10 +1974,33 @@ def mount_atlas(coverage, title, label_field=None, backend=None):
     try:
         atlas.updateFeatures()
         mounted.page_count = int(atlas.count())
+        fit_atlas_legend(backend, layout, atlas, mounted.page_count)
     except Exception:
         mounted.remove()
         raise
     return mounted
+
+
+def fit_atlas_legend(backend, layout, atlas, page_count):
+    """Fait tenir la légende de l'atlas sur ses pages (bogue 24) : chaque essai de `fit_legend` est
+    mesuré sur les pages `atlas_sample` (la carte cadrée sur chacune par `seekTo`), et le cadre est
+    fixé à toute la place de la légende. Relève l'essai retenu dans `backend.legend_step`."""
+    from qgis.core import QgsLayoutItemLegend
+
+    indices = atlas_sample(page_count)
+
+    def pages():
+        for index in indices:
+            atlas.seekTo(index)
+            yield index
+
+    width, height = backend.legend_place
+    for item in layout.items():
+        if isinstance(item, QgsLayoutItemLegend):
+            backend.legend_step, backend.legend_fits = fit_legend(
+                layout, item, width, height, backend.legend_family, atlas=True,
+                pages=pages if indices else None,
+            )
 
 
 def _nothing_to_draw(skipped):
