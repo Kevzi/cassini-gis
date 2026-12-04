@@ -263,12 +263,14 @@ GeoPackage, comme un export OpenStreetMap (la découpe recopiait le même `fid` 
 morceau, et l'écriture échouait). Un ancien journal se rejoue au bout quand l'export PDF
 rejoué rend un avertissement de lisibilité nouveau : les avertissements ne sont plus comparés,
 une différence est rapportée dans le bilan du rejeu.
+Un GeoTIFF ouvert se range avec les rasters, sous les couches vecteur, au lieu de tout cacher ;
+sur le PDF d'un ancien projet, les résultats d'analyse au remplissage plein sont dessinés
+éclaircis, sous les points et les lignes, sans que le projet change.
 
 **En cours**, dans cet ordre :
 
-1. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
-2. la légende de l'atlas (couche perdue, image en couleurs absente) ;
-3. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
+1. la légende de l'atlas (couche perdue, image en couleurs absente) ;
+2. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
    modèle, qui profitera de toutes les corrections précédentes.
 
 **Prévu ensuite** : le choix automatique des couches de contexte du PDF, et une option
