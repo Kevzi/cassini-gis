@@ -258,15 +258,17 @@ automatique (le noyau attend la fin du préchauffage du modèle avant de s'arrê
 et le garde-fou des fichiers comme dans QGIS (`cassini plan --project`). La chaîne
 d'entraînement ne contredit plus le catalogue : elle accepte qu'un exemple ouvre un GeoTIFF
 listé à côté du projet, et apprend la durée d'un trajet comme un plus court chemin, plus comme
-un refus (effet au prochain réentraînement).
+un refus (effet au prochain réentraînement). `network.prepare` aboutit sur un réseau lu dans un
+GeoPackage, comme un export OpenStreetMap (la découpe recopiait le même `fid` sur chaque
+morceau, et l'écriture échouait). Un ancien journal se rejoue au bout quand l'export PDF
+rejoué rend un avertissement de lisibilité nouveau : les avertissements ne sont plus comparés,
+une différence est rapportée dans le bilan du rejeu.
 
 **En cours**, dans cet ordre :
 
-1. `network.prepare` sur un réseau tiré d'OpenStreetMap ;
-2. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
-3. la légende de l'atlas (couche perdue, image en couleurs absente) ;
-4. les avertissements en trop au rejeu des anciens journaux ;
-5. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
+1. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
+2. la légende de l'atlas (couche perdue, image en couleurs absente) ;
+3. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
    modèle, qui profitera de toutes les corrections précédentes.
 
 **Prévu ensuite** : le choix automatique des couches de contexte du PDF, et une option
