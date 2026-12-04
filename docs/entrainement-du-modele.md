@@ -1751,6 +1751,18 @@ géométries déjà vus. Si le générateur change de forme, ce test échoue et 
 à jour avec le ré-entraînement. `cassini plan --inventory` prend toujours un inventaire déjà
 dans la forme apprise : il n'est pas traduit.
 
+**Fichiers voisins et garde-fou dans `cassini plan` et les mesures** (bug 18, 2026-12-04).
+`cassini plan <phrase> --inventory <fichier.json> --project <fichier.qgz>` montre au modèle,
+comme `plan.propose`, les fichiers de données du dossier de ce projet (lecture seule et bornée,
+chemins relatifs au projet), filtrés, triés par la demande et bornés à cinq ; sans `--project`,
+aucun dossier n'est lu et la liste `unloaded_files` de l'inventaire est montrée telle quelle.
+Dans les deux cas, le plan passe ensuite le garde-fou des fichiers : un `layer.add` sur un
+fichier ni montré ni écrit dans la phrase devient une question `"source":"guard"`. Les essais
+réels (`ai/tests/*_reel.rs`) tirent leurs fichiers de `unloaded_files` de l'inventaire de la
+barre, les passent par le même filtre, le même ordre et la même borne, et notent le plan après
+le garde-fou : une même phrase donne le même plan dans le panneau, dans `cassini plan` et dans
+une mesure.
+
 **Mesure sur le projet réel** (2026-10-23, QGIS 3.44.15, `projet-test-villeneuve.qgz`, sonde
 jetable hors dépôt) : six couches ; la couche `plu_zones` porte `typezone` avec ses valeurs
 `["N", "Nh", "U"]`. L'inventaire traduit fait 5 289 caractères, soit **2 439 jetons** du GGUF

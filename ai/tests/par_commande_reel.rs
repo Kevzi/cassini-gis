@@ -350,16 +350,13 @@ fn par_commande_reel_scores_every_offered_command() {
     for p in phrases() {
         let id = p["id"].as_str().unwrap();
         let text = p["phrase"].as_str().unwrap();
+        let shown = common::view(&full, text);
         let got = common::completed(
             &registry,
-            common::restored(
-                compose_plan_with(
-                    style,
-                    &registry,
-                    &common::view(&full, text),
-                    text,
-                    &mut generator,
-                ),
+            common::guarded_restored(
+                compose_plan_with(style, &registry, &shown, text, &mut generator),
+                &shown,
+                text,
                 &ids,
             ),
             &full,

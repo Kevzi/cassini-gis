@@ -25,7 +25,7 @@ const USAGE: &str = "Usage : cassini run <id> [json] [--project <fichier>]
        cassini serve
        cassini mcp [--project <fichier>]
        cassini model-check --model <fichier.gguf> --prompt <phrase>
-       cassini plan <phrase> --inventory <fichier.json> [--model <fichier.gguf|fichier.modele.json>]
+       cassini plan <phrase> --inventory <fichier.json> [--model <fichier.gguf|fichier.modele.json>] [--project <fichier.qgz>]
 ";
 
 /// Un programme noyau : son identité et la manière de composer son registre. Cloner un programme
@@ -728,20 +728,25 @@ fn plan_model(
     }
 }
 
-/// `cassini plan <phrase> --inventory <fichier.json> [--model <fichier.gguf|.modele.json>]` :
-/// compose le plan d'une demande (AD-23) et l'affiche en JSON. `--model` prend un GGUF seul ou
-/// une déclaration de modèle (base, adaptateur, prompt). Rien n'est exécuté. Une question du
-/// modèle ou d'un garde-fou, coordonnées ou attributs (`{"kind":"question",...}`,
-/// `"source":"guard"` pour le second) est un résultat : affichée sur `out`, code 0. Un plan
-/// invalide n'est jamais affiché : l'erreur `agent.plan_invalid` ou `agent.refused` sort sur
-/// `err`.
+/// `cassini plan <phrase> --inventory <fichier.json> [--model <fichier.gguf|.modele.json>]
+/// [--project <fichier.qgz>]` : compose le plan d'une demande (AD-23) et l'affiche en JSON.
+/// `--model` prend un GGUF seul ou une déclaration de modèle (base, adaptateur, prompt).
+/// `--project` fait lire, comme `plan.propose`, les fichiers de données du dossier de ce projet
+/// (lecture seule et bornée, chemins relatifs au projet, bug 18) ; sans lui, aucun dossier n'est
+/// lu et la liste `unloaded_files` de l'inventaire est montrée telle quelle. Le plan passe
+/// ensuite au garde-fou des fichiers, sur la vue montrée, comme dans le canal. Rien n'est
+/// exécuté. Une question du modèle ou d'un garde-fou, coordonnées ou attributs
+/// (`{"kind":"question",...}`, `"source":"guard"` pour le second) est un résultat : affichée sur
+/// `out`, code 0. Un plan invalide n'est jamais affiché : l'erreur `agent.plan_invalid` ou
+/// `agent.refused` sort sur `err`.
 fn plan(registry: &Registry, args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    let (mut inventory, mut model, mut request) = (None, None, None);
+    let (mut inventory, mut model, mut project, mut request) = (None, None, None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let slot = match a.as_str() {
             "--inventory" => &mut inventory,
             "--model" => &mut model,
+            "--project" => &mut project,
             _ if request.is_none() && !a.starts_with("--") => {
                 request = Some(a.as_str());
                 continue;
@@ -784,7 +789,7 @@ fn plan(registry: &Registry, args: &[String], out: &mut dyn Write, err: &mut dyn
     // Comme dans le canal (ticket 5.48) : le fichier, dans la forme apprise, passe par la vue du
     // modèle (ordre stable, identifiants courts, vue triée d'un gros projet par la demande), et le
     // plan rendu est retraduit aux identifiants du fichier avant d'être affiché.
-    let (view, ids) = shown_view(inventory, request);
+    let (view, ids) = shown_view(inventory, request, project.map(Path::new));
     let mut generator = cassini_ai::plan::model_files_generator(chosen.files.clone());
     let composed = chosen.compose(
         registry,
@@ -800,29 +805,58 @@ fn plan(registry: &Registry, args: &[String], out: &mut dyn Write, err: &mut dyn
             let e = scrub(report(e.code(), e.to_string()), &hidden);
             fail(err, &e.code, e.message)
         }
-        ok => print_composed(ok.map(|plan| restored(plan, &ids)), out, err),
+        ok => print_composed(ok.map(|plan| guarded(plan, &view, request, &ids)), out, err),
     }
 }
 
 /// La vue du modèle pour `request`, depuis un inventaire écrit dans la forme apprise, et la table
 /// de ses identifiants courts : sans fichier de travail ni journal, comme pour un projet neuf.
+/// Avec `project`, la vue de `plan.propose` (`fresh_view`) : les fichiers de données du dossier de
+/// ce fichier de projet remplacent `unloaded_files`, filtrés, triés par la demande et bornés
+/// (bug 18) ; un dossier illisible ou absent n'en donne aucun. Sans `project`, aucun dossier n'est
+/// lu et la liste déclarée par l'inventaire est montrée telle quelle.
 fn shown_view(
     inventory: Value,
     request: &str,
+    project: Option<&Path>,
 ) -> (
     cassini_core::agent_inventory::ModelInventory,
     cassini_core::agent_inventory::ShortIds,
 ) {
-    use cassini_core::agent_inventory::{sorted_view_learned, LastPlan, ViewLimits};
-    sorted_view_learned(
-        inventory,
-        &[],
-        &std::collections::HashSet::new(),
-        &LastPlan::default(),
-        request,
-        &[],
-        &ViewLimits::default(),
-    )
+    use cassini_core::agent_inventory::{
+        data_files, fresh_view, sorted_view_learned, LastPlan, ViewLimits,
+    };
+    match project {
+        Some(project) => {
+            // Le dossier du fichier de projet ; un nom sans dossier est dans le dossier courant.
+            let dir = project
+                .parent()
+                .filter(|d| !d.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            fresh_view(inventory, &data_files(dir), request)
+        }
+        None => sorted_view_learned(
+            inventory,
+            &[],
+            &std::collections::HashSet::new(),
+            &LastPlan::default(),
+            request,
+            &[],
+            &ViewLimits::default(),
+        ),
+    }
+}
+
+/// Le plan composé passé au garde-fou des fichiers sur la vue montrée (`guard_files`, bug 18),
+/// puis retraduit par `ids` (`restored`), dans l'ordre de `plan.propose`.
+fn guarded(
+    plan: cassini_core::plan::Plan,
+    view: &cassini_core::agent_inventory::ModelInventory,
+    request: &str,
+    ids: &cassini_core::agent_inventory::ShortIds,
+) -> cassini_core::plan::Plan {
+    let plan = cassini_core::file_guard::guard_files(plan, &view.inventory, request);
+    restored(plan, ids)
 }
 
 /// Le plan composé, ses identifiants courts retraduits par `ids` ; une question ou un refus le
@@ -1659,11 +1693,119 @@ mod tests {
             &["plan", "x", "--inventory"][..],
             &["plan", "x", "--bogus", "a"][..],
             &["plan", "x", "--inventory", "a", "--inventory", "b"][..],
+            &[
+                "plan",
+                "x",
+                "--inventory",
+                "a",
+                "--project",
+                "p.qgz",
+                "--project",
+                "q.qgz",
+            ][..],
+            &["plan", "x", "--inventory", "a", "--project"][..],
         ] {
             let (code, _, err) = call(args);
             assert_eq!(code, 2, "{args:?}");
             assert!(err.contains("cassini plan"));
+            assert!(err.contains("--project"));
         }
+    }
+
+    /// Inventaire de test (forme apprise) : une couche ouverte et la liste déclarée `declared`.
+    fn learned_with(declared: Value) -> Value {
+        json!({"project": {"name": "p", "epsg": 2154}, "layers": [
+            {"layer_id": "communes_0b8f3a2c_1111_2222_3333_444455556666", "name": "communes",
+             "kind": "vector", "geometry": "MultiPolygon", "epsg": 2154, "feature_count": 3,
+             "source": "communes.gpkg", "fields": []}
+        ], "unloaded_files": declared})
+    }
+
+    fn add_plan(path: &str) -> cassini_core::plan::Plan {
+        serde_json::from_value(json!({"kind": "calls", "calls": [
+            {"command": "layer.add", "params": {"path": path}}]}))
+        .unwrap()
+    }
+
+    #[test]
+    fn plan_with_a_project_shows_the_files_next_to_it() {
+        let (dir, project) = temp_project();
+        let write = |relative: &str| {
+            let path = dir.join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"x").unwrap();
+        };
+        write("limites/cantons.geojson");
+        write("communes.gpkg");
+        write("notes.txt");
+        let request = "Ouvre les limites des cantons";
+        let (view, ids) = shown_view(learned_with(json!([])), request, Some(Path::new(&project)));
+        // Le fichier voisin est montré, relatif au projet ; la couche déjà ouverte ne l'est pas.
+        assert_eq!(
+            view.inventory["unloaded_files"],
+            json!([{"path": "limites/cantons.geojson", "kind": "vector"}])
+        );
+        for f in view.inventory["unloaded_files"].as_array().unwrap() {
+            let p = f["path"].as_str().unwrap();
+            assert!(!Path::new(p).is_absolute() && !p.starts_with('/'), "{p}");
+        }
+        // La vue de `plan.propose` sur la même liste de fichiers.
+        let files = cassini_core::agent_inventory::data_files(&dir);
+        let expected =
+            cassini_core::agent_inventory::fresh_view(learned_with(json!([])), &files, request);
+        assert_eq!((view.clone(), ids.clone()), expected);
+        // Le plan qui ouvre ce fichier passe le garde-fou.
+        let add = add_plan("limites/cantons.geojson");
+        assert_eq!(guarded(add.clone(), &view, request, &ids), add);
+        // Un projet introuvable : dossier illisible, aucun fichier, aucune erreur.
+        let missing = dir.join("nulle-part").join("p.qgz");
+        let (none, _) = shown_view(learned_with(json!([])), request, Some(&missing));
+        assert_eq!(none.inventory["unloaded_files"], json!([]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_invented_file_becomes_a_guard_question() {
+        let request = "Ouvre les limites des cantons";
+        let (view, ids) = shown_view(
+            learned_with(json!([{"path": "limites/cantons.geojson", "kind": "vector"}])),
+            request,
+            None,
+        );
+        let guard = guarded(add_plan("inconnu.gpkg"), &view, request, &ids);
+        assert!(matches!(
+            guard,
+            cassini_core::plan::Plan::Question {
+                source: cassini_core::plan::QuestionSource::Guard,
+                ..
+            }
+        ));
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(print_composed(Ok(guard), &mut out, &mut err), 0);
+        assert!(err.is_empty());
+        let shown: Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(shown["source"], "guard");
+        assert!(shown["question"].as_str().unwrap().contains("inconnu.gpkg"));
+    }
+
+    #[test]
+    fn without_a_project_the_declared_list_is_shown_as_is() {
+        // Ordre déclaré différent de celui de la demande, et un fichier déjà ouvert : rien n'est
+        // filtré ni retrié sans `--project`, et aucun dossier n'est lu.
+        let declared = json!([
+            {"path": "communes.gpkg", "kind": "vector"},
+            {"path": "a/autre.gpkg", "kind": "vector"},
+            {"path": "limites/cantons.geojson", "kind": "vector"},
+        ]);
+        let (view, ids) = shown_view(
+            learned_with(declared.clone()),
+            "Ouvre les limites des cantons",
+            None,
+        );
+        assert_eq!(view.inventory["unloaded_files"], declared);
+        // Le garde-fou lit la vue montrée : un fichier déclaré passe.
+        let add = add_plan("a/autre.gpkg");
+        assert_eq!(guarded(add.clone(), &view, "Ouvre", &ids), add);
     }
 
     /// Dossier de modèles de test : deux GGUF (`a.gguf`, `b.gguf`), une déclaration illisible

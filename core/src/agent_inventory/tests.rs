@@ -1008,3 +1008,44 @@ fn the_unloaded_files_survive_the_sorted_view_above_the_threshold() {
         ])
     );
 }
+
+#[test]
+fn the_fresh_view_shows_the_declared_files_ranked_by_the_request() {
+    // Bug 18 : la vue d'un projet sans journal passe les fichiers par le même filtre, le même
+    // ordre et la même borne que `plan.propose`.
+    let mut learned = agent_inventory(&json!({"project_name": "p", "project_crs": "EPSG:2154",
+        "layers": [plu()]}));
+    learned["unloaded_files"] = json!([
+        {"path": "a/autre.gpkg", "kind": "vector"},
+        {"path": "b/bis.gpkg", "kind": "vector"},
+        {"path": "c/cours_eau.gpkg", "kind": "vector"},
+        {"path": "d/dem.tif", "kind": "raster"},
+        {"path": "e/ecoles.gpkg", "kind": "vector"},
+        {"path": "plu.gpkg", "kind": "vector"},
+        {"path": "limites/cantons.geojson", "kind": "vector"},
+    ]);
+    let data = declared_data_files(&learned);
+    let request = "Ouvre les limites des cantons";
+    let (view, ids) = fresh_view(learned.clone(), &data, request);
+    assert_eq!(
+        view.inventory["unloaded_files"],
+        json!([
+            {"path": "limites/cantons.geojson", "kind": "vector"},
+            {"path": "a/autre.gpkg", "kind": "vector"},
+            {"path": "b/bis.gpkg", "kind": "vector"},
+            {"path": "c/cours_eau.gpkg", "kind": "vector"},
+            {"path": "d/dem.tif", "kind": "raster"},
+        ])
+    );
+    // Le reste : la vue de `sorted_view_learned` sur l'inventaire aux fichiers choisis.
+    let expected = sorted_view_learned(
+        with_unloaded_files(learned, &data, request),
+        &[],
+        &HashSet::new(),
+        &LastPlan::default(),
+        request,
+        &[],
+        &ViewLimits::default(),
+    );
+    assert_eq!((view, ids), expected);
+}

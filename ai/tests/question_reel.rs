@@ -114,14 +114,11 @@ fn question_reel_ambiguous_or_out_of_registry_requests_get_the_expected_answer()
             phrase["id"].as_str().unwrap(),
             phrase["phrase"].as_str().unwrap(),
         );
-        let got = common::restored(
-            compose_plan_with(
-                style,
-                &registry,
-                &common::view(&full, text),
-                text,
-                &mut generator,
-            ),
+        let shown = common::view(&full, text);
+        let got = common::guarded_restored(
+            compose_plan_with(style, &registry, &shown, text, &mut generator),
+            &shown,
+            text,
             &ids,
         );
         let ok = answers(phrase, &got);

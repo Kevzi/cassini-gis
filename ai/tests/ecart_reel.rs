@@ -402,19 +402,16 @@ fn ecart_reel_score_on_the_held_out_set() {
         let want = expected_kind(expected);
         // Appels au générateur pour cette phrase : deux quand la redemande a eu lieu.
         let mut calls = 0;
+        let shown = common::view(&full, text);
         let got = {
             let mut generator = |r: &cassini_ai::plan::GenerationRequest| {
                 calls += 1;
                 model(r)
             };
-            common::restored(
-                compose_plan_with(
-                    style,
-                    &registry,
-                    &common::view(&full, text),
-                    text,
-                    &mut generator,
-                ),
+            common::guarded_restored(
+                compose_plan_with(style, &registry, &shown, text, &mut generator),
+                &shown,
+                text,
                 &ids,
             )
         };

@@ -60,6 +60,31 @@ pub fn data_files(project_dir: &Path) -> Vec<DataFile> {
     out
 }
 
+/// Les fichiers que l'inventaire `learned` (forme apprise) déclare dans `unloaded_files` : son
+/// `path` et sa sorte, `vector` ou `raster`. Une entrée sans `path` texte, ou d'une autre sorte,
+/// est ignorée ; clé absente ou qui n'est pas une liste : aucun fichier. Source des fichiers quand
+/// aucun dossier de projet n'est lu (`cassini plan` sans `--project`, banc des mesures).
+pub fn declared_data_files(learned: &Value) -> Vec<DataFile> {
+    learned
+        .get("unloaded_files")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.get("path").and_then(Value::as_str)?;
+            let kind = match entry.get("kind").and_then(Value::as_str)? {
+                "vector" => "vector",
+                "raster" => "raster",
+                _ => return None,
+            };
+            Some(DataFile {
+                path: path.to_string(),
+                kind,
+            })
+        })
+        .collect()
+}
+
 /// Parcourt `dir` (chemin relatif `prefix`, à la profondeur `depth`) en décomptant `budget`.
 fn walk(dir: &Path, prefix: &str, depth: usize, budget: &mut usize, out: &mut Vec<DataFile>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -308,6 +333,27 @@ mod tests {
         assert!(data_files(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&outside);
+    }
+
+    #[test]
+    fn declared_files_are_read_from_the_inventory() {
+        let learned = json!({"unloaded_files": [
+            {"path": "limites/cantons.geojson", "kind": "vector"},
+            {"path": "dem/nord.tif", "kind": "raster"},
+            {"path": "notes.pdf", "kind": "document"},
+            {"kind": "vector"},
+            {"path": "sans_sorte.gpkg"},
+        ]});
+        assert_eq!(
+            declared_data_files(&learned),
+            [
+                file("limites/cantons.geojson", "vector"),
+                file("dem/nord.tif", "raster")
+            ]
+        );
+        // Clé absente ou qui n'est pas une liste : aucun fichier.
+        assert!(declared_data_files(&json!({"layers": []})).is_empty());
+        assert!(declared_data_files(&json!({"unloaded_files": "x"})).is_empty());
     }
 
     #[test]

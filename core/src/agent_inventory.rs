@@ -66,8 +66,8 @@ mod project_files;
 mod sorted_view;
 
 pub use project_files::{
-    data_files, with_unloaded_files, DataFile, MAX_DEPTH, MAX_ENTRIES_READ, MAX_PATH_CHARS,
-    MAX_UNLOADED_FILES,
+    data_files, declared_data_files, with_unloaded_files, DataFile, MAX_DEPTH, MAX_ENTRIES_READ,
+    MAX_PATH_CHARS, MAX_UNLOADED_FILES,
 };
 
 pub use sorted_view::{
@@ -778,6 +778,49 @@ fn field(raw: &Value) -> Option<Value> {
         }
     }
     Some(out)
+}
+
+/// La vue du modèle pour `request` d'un projet sans journal (bug 18) : l'inventaire `learned`
+/// (forme apprise), dont `unloaded_files` montre au plus `MAX_UNLOADED_FILES` des fichiers
+/// `data` choisis pour la demande (`with_unloaded_files`), sans fichier de travail, sans
+/// intermédiaire, sans dernier plan, sans couche réclamée et avec les bornes par défaut. C'est la
+/// vue que `plan.propose` montre quand ces entrées du journal sont vides, et celle que
+/// `cassini plan` et le banc des mesures montrent : une seule fonction pour les trois chemins.
+pub fn fresh_view(learned: Value, data: &[DataFile], request: &str) -> (ModelInventory, ShortIds) {
+    project_view(
+        learned,
+        data,
+        &[],
+        &HashSet::new(),
+        &LastPlan::default(),
+        request,
+        &[],
+    )
+}
+
+/// La vue du modèle pour `request` : les fichiers `data` choisis pour la demande
+/// (`with_unloaded_files`) avant la vue triée, qui les compte donc dans ses budgets, puis
+/// `sorted_view_learned` sur `work_files`, `intermediates`, `last` et les couches réclamées
+/// `wanted`, avec les bornes par défaut. Seule construction de la vue : `plan.propose`
+/// (`Snapshot::view`) et `fresh_view` l'appellent.
+pub(crate) fn project_view(
+    learned: Value,
+    data: &[DataFile],
+    work_files: &[WorkFile],
+    intermediates: &HashSet<String>,
+    last: &LastPlan,
+    request: &str,
+    wanted: &[String],
+) -> (ModelInventory, ShortIds) {
+    sorted_view_learned(
+        with_unloaded_files(learned, data, request),
+        work_files,
+        intermediates,
+        last,
+        request,
+        wanted,
+        &ViewLimits::default(),
+    )
 }
 
 #[cfg(test)]

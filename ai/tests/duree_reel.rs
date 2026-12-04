@@ -277,8 +277,10 @@ fn duree_reel_par_phrase() {
                 row.add(&timings);
                 Ok(completion)
             };
-            common::restored(
+            common::guarded_restored(
                 compose_plan_anchored(style, &registry, &view, users, text, &mut generator),
+                &view,
+                text,
                 &ids,
             )
         };
