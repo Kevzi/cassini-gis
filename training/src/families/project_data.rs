@@ -477,6 +477,359 @@ pub(super) fn other_file(rng: &mut Rng, b: &mut Builder) {
     }
 }
 
+// -- ouverture d'un fichier listé (story 25) --------------------------------
+
+/// Un fichier listé dans `unloaded_files` et la façon dont une demande le désigne : « les gares
+/// 2024 », « le MNT nord ». `word` est la désignation repliée (`gares_2024`, `mnt_nord`), dont
+/// chaque mot est un mot du nom du fichier.
+struct Listed {
+    key: &'static str,
+    path: String,
+    raster: bool,
+    /// Groupe nominal sans article : « gares 2024 », « MNT nord ».
+    rest: String,
+    plural: bool,
+    word: String,
+}
+
+impl Listed {
+    fn np(&self) -> String {
+        format!("{} {}", if self.plural { "les" } else { "le" }, self.rest)
+    }
+    fn de(&self) -> String {
+        format!("{} {}", if self.plural { "des" } else { "du" }, self.rest)
+    }
+    fn a(&self) -> String {
+        format!("{} {}", if self.plural { "aux" } else { "au" }, self.rest)
+    }
+    fn call(&self) -> Value {
+        if self.raster {
+            json!({"command": "layer.add", "params": {"raster": self.path}})
+        } else {
+            json!({"command": "layer.add", "params": {"path": self.path}})
+        }
+    }
+}
+
+/// Sous-dossiers où l'utilisateur range ses fichiers.
+const VECTOR_FOLDERS: &[&str] = &[
+    "donnees",
+    "limites",
+    "vecteurs",
+    "sig",
+    "couches",
+    "donnees/vecteur",
+];
+const RASTER_FOLDERS: &[&str] = &["donnees", "rasters", "altimetrie", "mnt", "donnees/mnt"];
+/// Qualificatifs d'une dalle de MNT (`mnt_nord.tif`, « le MNT nord »).
+const MNT_QUALIFIERS: &[&str] = &[
+    "nord", "sud", "est", "ouest", "centre", "amont", "aval", "2019", "2024",
+];
+/// Millésimes de deux fichiers vecteur d'un même thème (`gares_2019.gpkg`, `gares_2024.gpkg`).
+const YEARS: &[&str] = &["2018", "2019", "2021", "2023", "2024"];
+
+/// Un texte replié en mot de fichier : « pistes cyclables » → `pistes_cyclables`.
+fn folded(text: &str) -> String {
+    crate::normalize(text).replace(' ', "_")
+}
+
+/// Vrai si chaque mot de `word` est un mot du nom de fichier `stem` (mots séparés par `_`).
+fn names(stem: &str, word: &str) -> bool {
+    let parts: Vec<&str> = stem.split('_').collect();
+    word.split('_').all(|w| parts.contains(&w))
+}
+
+/// Un thème vecteur désignable libre (groupe absent de `groups`) et l'un de ses noms de fichier
+/// qui porte son pluriel (« gares » → `gares_rer`) : seuls ceux-là se désignent « par un mot de
+/// leur nom ». Le groupe du thème entre dans `groups`.
+fn pick_designable(
+    rng: &mut Rng,
+    groups: &mut Vec<&'static str>,
+) -> Option<(&'static Theme, &'static str)> {
+    let pool: Vec<(&'static Theme, Vec<&'static str>)> = THEMES
+        .iter()
+        .filter(|t| t.geom != Geom::Raster && !groups.contains(&t.group))
+        .filter_map(|t| {
+            let word = folded(t.noun.pl);
+            let stems: Vec<&'static str> = t
+                .files
+                .iter()
+                .copied()
+                .filter(|s| names(s, &word))
+                .collect();
+            (!stems.is_empty()).then_some((t, stems))
+        })
+        .collect();
+    if pool.is_empty() {
+        return None;
+    }
+    let (t, stems) = &pool[rng.below(pool.len())];
+    groups.push(t.group);
+    Some((t, *rng.pick(stems)))
+}
+
+/// Un fichier vecteur du thème `t`, au nom `stem`, avec un millésime facultatif.
+fn vector_of(rng: &mut Rng, t: &'static Theme, stem: &str, year: Option<&str>) -> Listed {
+    let folder = *rng.pick(VECTOR_FOLDERS);
+    let ext = *rng.pick(&["gpkg", "gpkg", "shp", "geojson", "parquet"]);
+    let (suffix, rest) = match year {
+        Some(y) => (format!("_{y}"), format!("{} {y}", t.noun.pl)),
+        None => (String::new(), t.noun.pl.to_string()),
+    };
+    Listed {
+        key: t.key,
+        path: format!("{folder}/{stem}{suffix}.{ext}"),
+        raster: false,
+        word: folded(&rest),
+        rest,
+        plural: true,
+    }
+}
+
+/// Un fichier vecteur d'un thème désignable libre, sans millésime.
+fn vector_file(rng: &mut Rng, groups: &mut Vec<&'static str>) -> Option<Listed> {
+    let (t, stem) = pick_designable(rng, groups)?;
+    Some(vector_of(rng, t, stem, None))
+}
+
+/// Une dalle de MNT en GeoTIFF : `mnt_<qualificatif>.tif`, ou `mnt.tif` seule (« le MNT »).
+fn mnt_file(rng: &mut Rng, qualifier: Option<&str>) -> Listed {
+    let folder = *rng.pick(RASTER_FOLDERS);
+    let ext = if rng.chance(1, 6) { "tiff" } else { "tif" };
+    let (stem, rest) = match qualifier {
+        Some(q) => (format!("mnt_{q}"), format!("MNT {q}")),
+        None => ("mnt".to_string(), "MNT".to_string()),
+    };
+    Listed {
+        key: "mnt",
+        path: format!("{folder}/{stem}.{ext}"),
+        raster: true,
+        word: folded(&rest),
+        rest,
+        plural: false,
+    }
+}
+
+/// Deux éléments distincts de `items`.
+fn two_of(rng: &mut Rng, items: &'static [&'static str]) -> (&'static str, &'static str) {
+    let a = *rng.pick(items);
+    let others: Vec<&'static str> = items.iter().copied().filter(|q| *q != a).collect();
+    (a, *rng.pick(&others))
+}
+
+/// Le nom du fichier sans dossier ni extension.
+fn stem_of(path: &str) -> &str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.split('.').next().unwrap_or(name)
+}
+
+/// Les fichiers listés que la désignation `word` nomme.
+fn matching<'a>(files: &'a [Listed], word: &str) -> Vec<&'a Listed> {
+    files
+        .iter()
+        .filter(|f| names(stem_of(&f.path), word))
+        .collect()
+}
+
+/// Les chemins, triés, en liste française : « a, b et c ».
+fn listing(files: &[&Listed]) -> String {
+    let mut paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+    paths.sort_unstable();
+    match paths.split_last() {
+        Some((last, [])) => (*last).to_string(),
+        Some((last, head)) => format!("{} et {last}", head.join(", ")),
+        None => String::new(),
+    }
+}
+
+/// Une demande d'ouverture : verbe varié autour de la désignation `np`.
+fn open_request(rng: &mut Rng, np: &str) -> String {
+    let (template, q) = *rng.pick(&[
+        ("Ouvre {np}", false),
+        ("Ouvre-moi {np}", false),
+        ("Ajoute {np}", false),
+        ("Ajoute {np} au projet", false),
+        ("Ajoute {np} à la carte", false),
+        ("Charge {np}", false),
+        ("Charge {np} dans le projet", false),
+        ("Affiche {np}", false),
+        ("Mets {np} sur la carte", false),
+        ("Peux-tu ouvrir {np}", true),
+        ("Tu peux charger {np}", true),
+    ]);
+    finish(rng, &template.replace("{np}", np), q, false)
+}
+
+/// La désignation d'un fichier dans la demande : « les gares » ou « le fichier des gares ».
+fn mention(rng: &mut Rng, f: &Listed) -> String {
+    if rng.chance(1, 5) {
+        format!("le fichier {}", f.de())
+    } else {
+        f.np()
+    }
+}
+
+/// « Ajoute les gares », « Ouvre le MNT nord », « Ouvre les écoles et le MNT sud » : un
+/// inventaire liste 2 à 5 fichiers non ouverts (vecteurs et GeoTIFF, en sous-dossiers, noms tirés
+/// des thèmes), et la demande en désigne un ou deux par un mot de leur nom → `layer.add` sur le
+/// chemin exact (`path` pour un vecteur, `raster` pour un GeoTIFF), dans l'ordre de la demande.
+/// Un mot que portent deux fichiers (« le MNT » devant `mnt_nord.tif` et `mnt_sud.tif`, « les
+/// gares » devant `gares_2019` et `gares_2024`) ou qu'aucun ne porte → une question qui nomme les
+/// fichiers, jamais un chemin inventé (story 25).
+pub(super) fn ouvrir_fichier_liste(rng: &mut Rng) -> Option<Example> {
+    let mut b = Builder::new();
+    let mut groups: Vec<&'static str> = Vec::new();
+    let mut files: Vec<Listed> = Vec::new();
+    let mut mnt_used = false;
+    // Rangs des fichiers désignés, dans l'ordre de la demande (vide pour une question).
+    let mut targets: Vec<usize> = Vec::new();
+    // Désignation d'une question : ambiguë (plusieurs fichiers) ou absente (aucun).
+    let mut asked: Option<Listed> = None;
+    match rng.below(21) {
+        // Un vecteur, parfois devant son jumeau d'un autre millésime.
+        0..=5 => {
+            if rng.chance(1, 4) {
+                let (y1, y2) = two_of(rng, YEARS);
+                let (t, stem) = pick_designable(rng, &mut groups)?;
+                files.push(vector_of(rng, t, stem, Some(y1)));
+                files.push(vector_of(rng, t, stem, Some(y2)));
+            } else {
+                files.push(vector_file(rng, &mut groups)?);
+            }
+            targets.push(0);
+        }
+        // Un GeoTIFF : `mnt.tif` seul, ou une dalle qualifiée, parfois devant une autre dalle.
+        6..=10 => {
+            mnt_used = true;
+            if rng.chance(1, 4) {
+                files.push(mnt_file(rng, None));
+            } else {
+                let (q, other) = two_of(rng, MNT_QUALIFIERS);
+                files.push(mnt_file(rng, Some(q)));
+                if rng.chance(1, 2) {
+                    files.push(mnt_file(rng, Some(other)));
+                }
+            }
+            targets.push(0);
+        }
+        // Deux fichiers : vecteur et dalle, deux vecteurs, ou deux dalles.
+        11..=14 => {
+            match rng.below(3) {
+                0 => {
+                    files.push(vector_file(rng, &mut groups)?);
+                    let q = *rng.pick(MNT_QUALIFIERS);
+                    files.push(mnt_file(rng, Some(q)));
+                    mnt_used = true;
+                }
+                1 => {
+                    files.push(vector_file(rng, &mut groups)?);
+                    files.push(vector_file(rng, &mut groups)?);
+                }
+                _ => {
+                    let (q, other) = two_of(rng, MNT_QUALIFIERS);
+                    files.push(mnt_file(rng, Some(q)));
+                    files.push(mnt_file(rng, Some(other)));
+                    mnt_used = true;
+                }
+            }
+            targets = if rng.chance(1, 2) {
+                vec![0, 1]
+            } else {
+                vec![1, 0]
+            };
+        }
+        // Ambigu : deux dalles et « le MNT », ou deux millésimes et « les gares ».
+        15..=17 => {
+            if rng.chance(1, 2) {
+                let (q, other) = two_of(rng, MNT_QUALIFIERS);
+                files.push(mnt_file(rng, Some(q)));
+                files.push(mnt_file(rng, Some(other)));
+                mnt_used = true;
+                asked = Some(mnt_file(rng, None));
+            } else {
+                let (y1, y2) = two_of(rng, YEARS);
+                let (t, stem) = pick_designable(rng, &mut groups)?;
+                files.push(vector_of(rng, t, stem, Some(y1)));
+                files.push(vector_of(rng, t, stem, Some(y2)));
+                asked = Some(vector_of(rng, t, stem, None));
+            }
+        }
+        // Absent : un thème qu'aucun fichier listé ne porte, ni aucune couche du projet.
+        _ => {
+            if rng.chance(1, 4) {
+                mnt_used = true;
+                asked = Some(mnt_file(rng, None));
+                b.exclude("mnt");
+            } else {
+                let missing = vector_file(rng, &mut groups)?;
+                b.exclude(missing.key);
+                asked = Some(missing);
+            }
+        }
+    }
+    // Fichiers que la demande ne nomme pas : 2 à 5 fichiers listés en tout.
+    let total = rng.range(2, 5) as usize;
+    while files.len() < total {
+        if !mnt_used && rng.chance(1, 4) {
+            mnt_used = true;
+            let q = *rng.pick(MNT_QUALIFIERS);
+            files.push(mnt_file(rng, Some(q)));
+        } else {
+            match vector_file(rng, &mut groups) {
+                Some(f) => files.push(f),
+                None => break,
+            }
+        }
+    }
+    let (request, expected) = match asked {
+        None => {
+            // Chaque fichier désigné l'est seul.
+            if targets
+                .iter()
+                .any(|&i| matching(&files, &files[i].word).len() != 1)
+            {
+                return None;
+            }
+            let parts: Vec<String> = targets.iter().map(|&i| mention(rng, &files[i])).collect();
+            let np = match parts.as_slice() {
+                [one] => one.clone(),
+                [a, z] => format!("{a}{}{z}", rng.pick(&[" et ", " et ", ", puis "])),
+                _ => return None,
+            };
+            let request = open_request(rng, &np);
+            let expected = calls(targets.iter().map(|&i| files[i].call()).collect());
+            (request, expected)
+        }
+        Some(a) => {
+            let found = matching(&files, &a.word);
+            let text = match found.len() {
+                0 => {
+                    let all: Vec<&Listed> = files.iter().collect();
+                    format!(
+                        "Aucun fichier listé ne correspond {} (fichiers non ouverts : {}). Quel \
+                         fichier faut-il ouvrir ?",
+                        a.a(),
+                        listing(&all)
+                    )
+                }
+                1 => return None,
+                _ => format!(
+                    "Plusieurs fichiers listés correspondent {} : {}. Lequel faut-il ouvrir ?",
+                    a.a(),
+                    listing(&found)
+                ),
+            };
+            let np = mention(rng, &a);
+            let request = open_request(rng, &np);
+            (request, question(text))
+        }
+    };
+    for f in &files {
+        b.add_file_at(f.key, &f.path);
+    }
+    Some(example("ouvrir_fichier_liste", b, rng, request, expected))
+}
+
 pub(super) fn description(rng: &mut Rng) -> Option<Example> {
     let mut b = Builder::new();
     let roll = rng.below(10);
