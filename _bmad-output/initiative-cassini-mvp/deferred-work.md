@@ -1526,3 +1526,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-une-chaine-qui-multiplie-les-entites-echoue-a-l-ecriture-geopackage-plan.md`
   summary: `QgisBackend.drop_repeated_fid` (retrait d'un `fid` répété entre deux étapes) n'est vérifiée que par la sonde manuelle `qgis-plugin/tests/probe_repeated_fid.py` ; la sonde n'a aucun `fid` NULL dans ses données.
   evidence: relecture `thorough` (verification-gap) ; règle du dépôt pour le code qui demande `qgis.core`. Rejouer la sonde avant publication, et y ajouter un `fid` NULL quand on la retouche.
+
+## Deferred from: bug 23 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-un-raster-ajoute-et-les-anciens-resultats-opaques-masquent-la-carte-plan.md`
+  summary: Restes de la relecture `thorough` : l'atlas garde l'aplat des anciennes sorties (l'atlas de QGIS ne retrouve pas un clone) ; un fond en tuiles vectorielles, maillage ou nuage de points ne sert pas de repère au raster ajouté, qui passe sous lui ; un premier raster dans un groupe exclusif fait décocher l'un des deux ; les rasters de terrain du noyau (`raster_output.py`) se posent encore en tête ; `is_plain_fill` ignore couleur définie par les données, mode de fusion et effets ; l'échec du clone éclairci est silencieux ; l'exclusion des résultats du plan dans `compose` n'est couverte que par la règle pure.
+  evidence: relecture `thorough` du bug 23 (edge-case-hunter, verification-gap).

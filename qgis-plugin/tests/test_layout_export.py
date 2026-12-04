@@ -1227,6 +1227,79 @@ class SourcesFitTest(unittest.TestCase):
         self.assertEqual(wrap("tres-long-mot x", 3, len), ["tres-long-mot", "x"])
 
 
+class SoftOutputsTest(unittest.TestCase):
+    """Sorties opaques d'un projet d'avant, éclaircies sur la page seule (bogue 23)."""
+
+    OUT = "100-analysis.count_points_in_polygon"
+
+    def rule(self, *entries):
+        return layout_export.soft_outputs(list(entries))
+
+    def test_an_opaque_output_above_the_points_goes_under_them_softened(self):
+        self.assertEqual(
+            self.rule(("polygon", self.OUT, True, False), ("point", "gares", False, False)), ([1, 0], [0])
+        )
+        # Sous la plus basse couche de points ou de lignes, au-dessus du reste, dans son ordre.
+        order, softened = self.rule(
+            ("polygon", "100-analysis.count_points_in_polygon", True, False),
+            ("point", "gares", False, False),
+            ("polygon", "101-analysis.buffer", True, False),
+            ("line", "routes", False, False),
+            ("polygon", "parcelles", True, False),
+            ("raster", "mnt", False, False),
+        )
+        self.assertEqual((order, softened), ([1, 3, 0, 2, 4, 5], [0, 2]))
+
+    def test_an_output_never_goes_under_a_surface(self):
+        # Polygone plein de l'utilisateur entre les points et les lignes : la sortie s'arrête
+        # au-dessus de lui, sinon il la cacherait.
+        self.assertEqual(
+            self.rule(("polygon", self.OUT, True, False), ("point", "gares", False, False),
+                      ("polygon", "communes", True, False), ("line", "routes", False, False)),
+            ([1, 0, 2, 3], [0]),
+        )
+        # De même au-dessus d'un raster.
+        self.assertEqual(
+            self.rule(("polygon", self.OUT, True, False), ("point", "gares", False, False),
+                      ("raster", "ortho", False, False), ("line", "routes", False, False)),
+            ([1, 0, 2, 3], [0]),
+        )
+        # Sans point ni ligne passé : à sa place, éclaircie.
+        self.assertEqual(
+            self.rule(("polygon", self.OUT, True, False), ("polygon", "communes", True, False),
+                      ("point", "gares", False, False)),
+            ([0, 1, 2], [0]),
+        )
+        # Rien dessous que des points, des lignes et des tableaux : en bas.
+        self.assertEqual(
+            self.rule(("polygon", self.OUT, True, False), ("point", "gares", False, False),
+                      ("none", "prix", False, False)),
+            ([1, 2, 0], [0]),
+        )
+
+    def test_what_is_left_alone(self):
+        unchanged = ([0, 1], [])
+        # Déjà éclaircie, ou stylée (dégradé, catégories) : `plein` faux.
+        self.assertEqual(self.rule(("polygon", self.OUT, False, False), ("point", "gares", False, False)), unchanged)
+        # Résultat du plan (`focus`) : la règle 7.9 vaut.
+        self.assertEqual(self.rule(("polygon", self.OUT, True, True), ("point", "gares", False, False)), unchanged)
+        # Couche de l'utilisateur pleine.
+        self.assertEqual(self.rule(("polygon", "parcelles", True, False), ("point", "gares", False, False)), unchanged)
+        # Déjà sous les points, ou sans point ni ligne dessiné.
+        self.assertEqual(self.rule(("point", "gares", False, False), ("polygon", self.OUT, True, False)), unchanged)
+        self.assertEqual(self.rule(("polygon", self.OUT, True, False), ("raster", "mnt", False, False)), unchanged)
+        self.assertEqual(self.rule(("polygon", self.OUT, True, False), ("none", "prix", False, False)), unchanged)
+        self.assertEqual(self.rule(), ([], []))
+
+    def test_the_rule_is_applied_to_the_page_only_and_not_in_an_atlas(self):
+        import inspect
+
+        source = inspect.getsource(layout_export.LayoutBackend.compose)
+        self.assertIn("soft_outputs(entries)", source)
+        self.assertIn("if ramp_clones:", source)
+        self.assertNotIn("addMapLayer", source)
+
+
 class RampDecimalsTest(unittest.TestCase):
     """Bogue 10 : les bornes d'une rampe s'écrivent avec deux chiffres significatifs sur l'écart."""
 

@@ -156,6 +156,14 @@ commande) :
    un GeoJSON écrit par le noyau (`layer.open_vector`). Sondes automatiques :
    `python-qgis-ltr.bat qgis-plugin/tests/probe_layer_add_surface.py`, et le contrôle
    « bogue 7 » de `probe_pdf_charge.py`.
+6. Un GeoTIFF ouvert (`raster`, bogue 23) ne se pose plus en tête, où il cacherait les
+   vecteurs : il va juste au-dessus du premier raster coché posé sous les vecteurs, dans son
+   groupe, ou en bas s'il n'y en a pas ; son rendu n'est pas changé. À l'export PDF, une sortie de
+   polygones de Cassini encore au symbole plein et posée au-dessus de points ou de lignes
+   (projet d'avant les bogues 3 et 7) est dessinée, sur la page seule, éclaircie et sous ces
+   couches, mais jamais sous une surface (polygone, raster) qui la cacherait ; le projet n'est pas touché, et une couche de
+   l'utilisateur, une sortie déjà éclaircie ou stylée, ou le résultat mis en évidence d'un
+   plan restent tels quels. Sonde : le contrôle « bogue 23 » de `probe_pdf_charge.py`.
 
 Recette manuelle du CSV et du GeoParquet [9.6] (jeu `../donnees-test-cassini/`) :
 

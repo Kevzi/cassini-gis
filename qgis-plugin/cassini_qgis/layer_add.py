@@ -14,7 +14,10 @@ l'utilisateur) n'y fait pas monter la nouvelle (bogue 7). Si le fichier n'apport
 défaut de QGIS est éclairci (`soft_fill`) : même teinte, remplissage à 25 % d'opacité,
 contour opaque. C'est un rendu initial, comme le symbole au hasard que QGIS pose
 déjà : le noyau le remplace quand il dicte `layer.set_style` ou `layer.arrange`. Les
-couches de points, de lignes, les tableaux et les rasters se posent en tête, comme avant.
+couches de points, de lignes et les tableaux se posent en tête, comme avant. Un raster ouvert ne
+se pose plus en tête, où il cacherait les vecteurs (bogue 23 du backlog) : il est inséré juste
+au-dessus du premier raster dessiné sous les vecteurs, dans son groupe, ou en bas de la racine
+s'il n'y en a pas (`raster_slot`) ; son rendu n'est pas touché.
 La même règle (`place_vector`) range les sorties de polygones d'une analyse et les GeoJSON
 écrits par le noyau (bogue 7 du backlog).
 
@@ -75,6 +78,18 @@ def surface_slot(kinds):
             continue
         return index
     return len(kinds)
+
+
+def raster_slot(kinds):
+    """Rang où insérer un raster ouvert parmi les couches de l'arbre, de haut en bas (bogue 23).
+
+    `kinds` suit `surface_slot` ; un raster décoché compte comme `none`. Rend l'index du premier
+    `raster` posé sous la dernière couche vecteur dessinée (points, lignes ou polygones) : le
+    nouveau se pose juste au-dessus, sous tous les vecteurs. Un raster posé au-dessus des vecteurs
+    n'est pas une référence, sinon le nouveau les cacherait. Rend `len(kinds)` s'il n'y en a
+    aucun : il va alors en bas."""
+    last = max((i for i, kind in enumerate(kinds) if kind in ("point", "line", "polygon")), default=-1)
+    return next((i for i, kind in enumerate(kinds) if kind == "raster" and i > last), len(kinds))
 
 
 def soft_fill(rgba):
@@ -201,12 +216,21 @@ class QgisBackend:
         """Ajoute la couche juste au-dessus de la première surface ou du premier raster de l'arbre
         (`surface_slot`),
         dans le groupe de celle-ci ; en bas de la racine s'il n'y en a aucune."""
+        return self._insert(layer, surface_slot)
+
+    def add_raster(self, layer):
+        """Ajoute un raster juste au-dessus du premier raster dessiné sous les vecteurs
+        (`raster_slot`), dans le groupe de celui-ci ; en bas de la racine s'il n'y en a aucun (bogue 23)."""
+        return self._insert(layer, raster_slot)
+
+    def _insert(self, layer, rule):
+        """Ajoute la couche au rang que `rule` tire des genres de l'arbre, de haut en bas."""
         from qgis.core import QgsLayerTree, QgsProject
 
         project = QgsProject.instance()
         root = project.layerTreeRoot()
         nodes = root.findLayers()
-        slot = surface_slot([self._kind(node) for node in nodes])
+        slot = rule([self._kind(node) for node in nodes])
         project.addMapLayer(layer, False)  # pas d'insertion automatique en tête
         if slot < len(nodes):
             below = nodes[slot]
@@ -226,12 +250,21 @@ class QgisBackend:
         Un symbole par défaut d'une autre forme qu'un remplissage simple (dégradé, motif,
         plusieurs couches de symbole, réglés dans les préférences de QGIS) n'est pas retouché
         couche par couche : tout le symbole passe à la même opacité."""
+        _message, own_style = layer.loadDefaultStyle()
+        if own_style:
+            return False
+        return self.soften_symbol(layer)
+
+    @staticmethod
+    def soften_symbol(layer):
+        """Retouche de `soften` sur le symbole en place, sans relire le style du fichier ; le
+        clone éclairci d'une sortie opaque à l'export PDF la reprend aussi (bogue 23). Rend vrai
+        si le symbole a changé."""
         from qgis.core import Qgis, QgsSimpleFillSymbolLayer, QgsSingleSymbolRenderer
         from qgis.PyQt.QtGui import QColor
 
-        _message, own_style = layer.loadDefaultStyle()
         renderer = layer.renderer()
-        if own_style or not isinstance(renderer, QgsSingleSymbolRenderer):
+        if not isinstance(renderer, QgsSingleSymbolRenderer):
             return False
         symbol = renderer.symbol()
         if symbol is None or symbol.symbolLayerCount() == 0:
@@ -360,7 +393,8 @@ class LayerAddGesture:
             raise GestureError(CANCELLED, "Geste annulé.")
         source_crs = self._resolve_crs(layer)
         project_crs = backend.project_crs()
-        layer_id = backend.add(layer)
+        # Rangé avec les rasters, sous les vecteurs, rendu inchangé (bogue 23).
+        layer_id = backend.add_raster(layer)
         return {
             "kind": "raster",
             "layer_id": layer_id,
