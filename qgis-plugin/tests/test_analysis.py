@@ -66,6 +66,8 @@ class FakeBackend:
         self.path_length, self.length_call = 600.0, None  # longueur lue sur la géométrie de la couche produite
         self.repeated, self.repeated_call = False, None  # champ aux valeurs vides ou en double
         self.mount_error, self.mounts = None, []  # genre `layout` : refus du montage, mises en page montées
+        self.fid_drops = []  # couches temporaires passées à `drop_repeated_fid`, dans l'ordre (bogue 21)
+        self.fid_answer = False  # réponse de `drop_repeated_fid` : None = fid répété dont le retrait est refusé
 
     def algorithm_exists(self, algorithm_id):
         return algorithm_id not in self.missing_algorithms
@@ -156,6 +158,10 @@ class FakeBackend:
         extra = {} if self.out_fields is None else {"fields": self.out_fields}
         return FakeLayer(reference, "temporaire", count=self.temporary_count, **extra)
 
+    def drop_repeated_fid(self, layer):
+        self.fid_drops.append(layer.lid)
+        return self.fid_answer
+
     def run_algorithm(self, algorithm_id, parameters, finished, previous=None, encoding=None):
         self.calls.append((algorithm_id, dict(parameters)))
         self.encodings.append(encoding)
@@ -197,6 +203,97 @@ def start(entry, backend, params):
     while queue:
         queue.pop(0)()
     return g, calls
+
+
+class RepeatedFidTest(unittest.TestCase):
+    """Bogue 21 : une couche temporaire dont le champ `fid` a des valeurs répétées perd ce champ avant
+    l'étape suivante, sinon l'écriture du GeoPackage final échoue (« UNIQUE constraint failed: fid »)."""
+
+    @staticmethod
+    def values(table):
+        return lambda name: iter(table[name])
+
+    # -- la règle de décision, sans QGIS --------------------------------------------------------
+    def test_a_repeated_fid_is_dropped(self):
+        self.assertEqual(analysis.fid_to_drop(["fid", "nom"], self.values({"fid": [1, 1, 2, 2]})), "fid")
+
+    def test_unique_fids_are_kept(self):
+        self.assertIsNone(analysis.fid_to_drop(["fid", "nom"], self.values({"fid": [1, 2, 3]})))
+
+    def test_a_layer_without_fid_is_left_alone(self):
+        def never(name):
+            raise AssertionError("aucune valeur à lire sans champ fid")
+
+        self.assertIsNone(analysis.fid_to_drop(["nom", "pop"], never))
+        self.assertIsNone(analysis.fid_to_drop([], never))
+
+    def test_the_name_is_compared_without_case(self):
+        self.assertEqual(analysis.fid_to_drop(["nom", "FID"], self.values({"FID": [4, 4]})), "FID")
+
+    def test_null_values_do_not_count_as_repeats(self):
+        # Un fid nul est numéroté à l'écriture : seules les valeurs réelles répétées gênent.
+        self.assertIsNone(analysis.fid_to_drop(["fid"], self.values({"fid": [None, None, 1]})))
+
+    def test_a_qgis_null_becomes_none(self):
+        # Sous PyQt5, un attribut NULL revient en QVariant nul, pas en None.
+        class Null:
+            def isNull(self):
+                return True
+
+        class Value:
+            def isNull(self):
+                return False
+
+        value = Value()
+        self.assertIsNone(analysis.null_to_none(None))
+        self.assertIsNone(analysis.null_to_none(Null()))
+        self.assertIs(analysis.null_to_none(value), value)
+        self.assertEqual(analysis.null_to_none(3), 3)
+        nulls = [analysis.null_to_none(v) for v in (Null(), Null(), 1)]
+        self.assertIsNone(analysis.fid_to_drop(["fid"], lambda name: iter(nulls)))
+
+    def test_a_refused_removal_stops_the_chain_with_a_clear_error(self):
+        b = FakeBackend([FakeLayer("w", crs="EPSG:4326", metric=False)])
+        b.fid_answer = None
+        with tempfile.TemporaryDirectory() as d:
+            params = {"layer_id": "w", "work_epsg": 2154, "distance": {"value": 500, "unit": "m"}, "out": os.path.join(d, "1-analysis.buffer.gpkg")}
+            _, calls = start(analysis.ALGORITHMS["analysis.buffer"], b, params)
+            b.finished(True, {"OUTPUT": "reprojetee"})
+        result, error = calls[0]
+        self.assertIsNone(result)
+        self.assertEqual(error.code, analysis.FAILED)
+        self.assertIn("fid en double", error.message)
+        self.assertEqual(len(b.calls), 1)  # l'étape suivante n'est pas lancée
+
+    # -- la chaîne : chaque couche intermédiaire, jamais l'entrée ni la sortie finale -----------
+    def test_a_one_step_chain_checks_nothing(self):
+        b = FakeBackend([FakeLayer("g")])
+        with tempfile.TemporaryDirectory() as d:
+            _, calls = start(analysis.ALGORITHMS["analysis.buffer"], b, {"layer_id": "g", "distance": {"value": 500, "unit": "m"}, "out": os.path.join(d, "1-analysis.buffer.gpkg")})
+            b.finished(True, {})
+        self.assertIsNone(calls[0][1])
+        self.assertEqual(b.fid_drops, [])
+
+    def test_each_intermediate_layer_is_checked_once(self):
+        b = FakeBackend([FakeLayer("c", name="chemins", geometry="Line")])
+        with tempfile.TemporaryDirectory() as d:
+            params = {"layer_id": "c", "tolerance": {"value": 1.0, "unit": "m"}, "out": os.path.join(d, "1-network.prepare.gpkg")}
+            _, calls = start(analysis.ALGORITHMS["network.prepare"], b, params)
+            for name in ("accroche", "decoupe", "sans-nulles", "final"):
+                b.finished(True, {"OUTPUT": name})
+        self.assertIsNone(calls[0][1])
+        # Trois couches intermédiaires ; ni la couche d'entrée « c » ni la sortie finale.
+        self.assertEqual(b.fid_drops, ["accroche", "decoupe", "sans-nulles"])
+
+    def test_the_check_comes_before_the_next_step(self):
+        b = FakeBackend([FakeLayer("w", crs="EPSG:4326", metric=False)])
+        with tempfile.TemporaryDirectory() as d:
+            params = {"layer_id": "w", "work_epsg": 2154, "distance": {"value": 500, "unit": "m"}, "out": os.path.join(d, "1-analysis.buffer.gpkg")}
+            start(analysis.ALGORITHMS["analysis.buffer"], b, params)
+            self.assertEqual(b.fid_drops, [])
+            b.finished(True, {"OUTPUT": "reprojetee"})
+            self.assertEqual(b.fid_drops, ["reprojetee"])
+            self.assertEqual(b.calls[-1][1]["INPUT"].lid, "reprojetee")
 
 
 class BufferTest(unittest.TestCase):

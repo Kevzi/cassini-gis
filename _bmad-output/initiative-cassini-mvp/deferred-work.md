@@ -1520,3 +1520,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-la-chaine-d-entrainement-contredit-le-catalogue-sur-les-rasters-listes-et-la-duree-d-un-trajet-plan.md`
   summary: la barre `ai/tests/echelle_utm_reel` attend encore un refus pour EU36 (« Donne le temps de trajet en voiture entre … et … »), alors que `network.shortest_path` rend la durée ; la doc (`docs/entrainement-du-modele.md`, ligne de `echelle_utm_reel`) dit encore que le registre ne la calcule pas.
   evidence: le bug 19 ne change que la chaîne d'entraînement ; changer l'attendu d'une barre change la note du modèle installé et demande sa propre décision (plan ou question selon l'inventaire de la barre).
+
+## Deferred from: bug 21 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-une-chaine-qui-multiplie-les-entites-echoue-a-l-ecriture-geopackage-plan.md`
+  summary: `QgisBackend.drop_repeated_fid` (retrait d'un `fid` répété entre deux étapes) n'est vérifiée que par la sonde manuelle `qgis-plugin/tests/probe_repeated_fid.py` ; la sonde n'a aucun `fid` NULL dans ses données.
+  evidence: relecture `thorough` (verification-gap) ; règle du dépôt pour le code qui demande `qgis.core`. Rejouer la sonde avant publication, et y ajouter un `fid` NULL quand on la retouche.
