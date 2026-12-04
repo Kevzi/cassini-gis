@@ -1502,3 +1502,15 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-le-modele-ne-voit-jamais-les-fichiers-poses-a-cote-du-projet-plan.md`
   summary: Ré-entraînement civil pour apprendre à ouvrir un fichier de `unloaded_files` désigné par des mots (« ajoute les limites des cantons ») ; le jeu actuel ne montre des fichiers que dans 4 % des exemples (2 au plus) et n'en ouvre un non écrit que 14 fois.
   evidence: mesure du générateur graine 1, 2026-12-03 ; le produit montre désormais jusqu'à 5 fichiers (bug 11), le garde-fou empêche seulement l'invention.
+
+## Deferred from: bug 17 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-cassini-serve-plante-au-hasard-dans-la-recette-plan.md`
+  summary: Le test `plan::tests::fingerprints_are_checked_when_declared_and_refuse_a_changed_file` (cassini-ai) échoue parfois quand la machine est chargée : `resolve_model` accepte un GGUF dont un octet vient de changer.
+  evidence: Échec à `ai/src/plan.rs:2713` dans deux suites complètes du 2026-12-04 sous WSL, 0 sur 40 lancé seul. Hypothèse non vérifiée : une empreinte gardée en mémoire selon la taille et la date de modification, que la réécriture d'un fichier de même taille dans la même seconde ne périme pas.
+- source_plan: `_bmad-output/backlog/bug-cassini-serve-plante-au-hasard-dans-la-recette-plan.md`
+  summary: Le test `an_autonomous_call_while_another_session_holds_the_lock_is_read_only` (cli/tests/mcp.rs) échoue 3 fois sur 60 : juste après la libération du verrou du journal, l'appel suivant répond encore `journal.read_only`.
+  evidence: 3 échecs sur 60 relances de la suite mcp, le 2026-12-04, sous WSL sur /mnt/c, à l'assertion `isError == false` qui suit `drop(holder)`. Sans lien avec le préchauffage.
+- source_plan: `_bmad-output/backlog/bug-cassini-serve-plante-au-hasard-dans-la-recette-plan.md`
+  summary: Les autres tests qui lancent `serve` ou `mcp` (cli/tests/parity.rs, cli/tests/mcp.rs, `child.wait().unwrap().success()` dans end_to_end.rs, cli/tests/support/qgis_session.rs) échouent sans nommer le code de sortie ni le signal.
+  evidence: Relecture du bug 17 ; seuls les trois `serve a échoué` de `serve_with_models` et voisins affichent `ExitStatus` en clair.

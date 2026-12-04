@@ -56,7 +56,7 @@ fn serve_session(project: &str, calls: usize) -> Vec<Value> {
     let out = child.wait_with_output().unwrap();
     assert!(
         out.status.success(),
-        "serve a échoué ({:?}) : stderr = {}",
+        "serve a échoué ({}) : stderr = {}",
         out.status,
         String::from_utf8_lossy(&out.stderr)
     );
@@ -190,7 +190,7 @@ fn plan_propose_without_a_model_is_a_typed_error_and_the_session_goes_on() {
     let out = child.wait_with_output().unwrap();
     assert!(
         out.status.success(),
-        "serve a échoué ({:?}) : stderr = {}",
+        "serve a échoué ({}) : stderr = {}",
         out.status,
         String::from_utf8_lossy(&out.stderr)
     );
@@ -428,7 +428,7 @@ fn serve_with_models(project: &str, models: &Path, messages: &[Value]) -> String
     let out = child.wait_with_output().unwrap();
     assert!(
         out.status.success(),
-        "serve a échoué ({:?}) : stderr = {}",
+        "serve a échoué ({}) : stderr = {}",
         out.status,
         String::from_utf8_lossy(&out.stderr)
     );
@@ -520,6 +520,39 @@ fn agent_models_lists_two_models_and_an_unknown_choice_is_refused() {
     assert!(std::fs::read_to_string(&journal)
         .unwrap_or_default()
         .is_empty());
+    cleanup(&dir);
+}
+
+/// Ticket 17 du backlog : la séquence du test précédent, répétée. Avant la correction, `serve`
+/// rendait la main pendant le préchauffage du premier faux modèle et mourait par SIGSEGV 23 fois
+/// sur 500 (2026-12-04). Hors recette, par sa durée :
+/// `cargo test -p cassini --test end_to_end -- --ignored serve_never_dies_while_warming`,
+/// `CASSINI_REPEAT` fixant le nombre de lancements (500 par défaut).
+#[test]
+#[ignore = "répétition longue, lancée à la main (ticket 17 du backlog)"]
+fn serve_never_dies_while_warming_up_on_repeated_runs() {
+    let repeat: usize = std::env::var("CASSINI_REPEAT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(500);
+    let (dir, project, _) = temp_project();
+    let models = dir.join("modeles");
+    std::fs::create_dir_all(&models).unwrap();
+    std::fs::write(models.join("a.gguf"), b"12345").unwrap();
+    std::fs::write(models.join("b.gguf"), b"123").unwrap();
+    for _ in 0..repeat {
+        // `serve_with_models` échoue en nommant le code de sortie ou le signal.
+        let text = serve_with_models(
+            &project,
+            &models,
+            &[
+                json!({"jsonrpc":"2.0","id":2,"method":"agent.models"}),
+                json!({"jsonrpc":"2.0","id":3,"method":"plan.propose",
+                    "params":{"request":"Ouvre les gares.","model":"x.gguf"}}),
+            ],
+        );
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
     cleanup(&dir);
 }
 

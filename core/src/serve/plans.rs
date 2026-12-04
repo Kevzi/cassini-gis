@@ -102,26 +102,24 @@ pub(super) const NO_WARMUP_ENV: &str = "CASSINI_NO_WARMUP";
 /// cette lecture reçoit `session.busy`. L'invite est ensuite lue dans un fil à part, et une demande
 /// qui arrive pendant cette lecture attend le verrou du moteur. Un inventaire illisible (commande
 /// non annoncée, erreur de l'extension) laisse le préchauffage de la tête seule. Aucun message,
-/// aucune erreur ne remonte.
-pub(super) fn warm(state: &State<'_>) {
+/// aucune erreur ne remonte. Rend la poignée du fil lancé : `serve` l'attend avant de rendre la
+/// main (ticket 17 du backlog).
+pub(super) fn warm(state: &State<'_>) -> Option<std::thread::JoinHandle<()>> {
     if std::env::var_os(NO_WARMUP_ENV).is_some() {
-        return;
+        return None;
     }
-    let Some(composer) = state.composer else {
-        return;
-    };
+    let composer = state.composer?;
     let available = available_commands(state);
     // Modèle absent ou illisible : rien à préchauffer, et aucun ordre n'est donné à l'extension.
-    let Some(head_only) = composer.warmup(state.registry, &available) else {
-        return;
-    };
+    let head_only = composer.warmup(state.registry, &available)?;
     let job = read_view_for_warmup(state)
         .and_then(|view| composer.warm_inventory(state.registry, &available, &view))
         .unwrap_or(head_only);
     // Un fil qui ne démarre pas n'est pas une erreur : la première demande paiera.
-    let _ = std::thread::Builder::new()
+    std::thread::Builder::new()
         .name("cassini-warmup".to_string())
-        .spawn(job);
+        .spawn(job)
+        .ok()
 }
 
 /// La vue de l'inventaire telle que `plan.propose` la montrerait pour une demande vide, ou `None`
