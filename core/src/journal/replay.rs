@@ -142,10 +142,13 @@ impl Resolver<'_> {
 pub struct ReplayReport {
     /// Nombre d'étapes rejouées.
     pub steps: usize,
-    /// Toujours vrai pour un rejeu réussi : le premier écart l'arrête.
+    /// Toujours vrai pour un rejeu réussi : le premier écart l'arrête. Les avertissements de
+    /// premier niveau d'un résultat (`warnings` d'un export PDF) ne comptent pas comme un écart :
+    /// s'ils diffèrent du journal, ils sont dits dans `warnings` (bogue 22).
     pub identical: bool,
-    /// Avertissements du rejeu (entrées non portables, version de chaîne changée) : le rejeu va
-    /// au bout malgré eux. Absent du JSON quand il n'y en a pas.
+    /// Avertissements du rejeu (entrées non portables, version de chaîne changée, avertissements
+    /// d'une étape autres que ceux du journal) : le rejeu va au bout malgré eux. Absent du JSON
+    /// quand il n'y en a pas.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
 }
@@ -462,6 +465,8 @@ impl<'a> Replay<'a> {
         // deux sens : ancien -> neuf dans les paramètres, neuf -> ancien dans les résultats
         // (un inventaire liste les couches créées plus tôt), avant de les comparer.
         let mut bound: HashMap<String, String> = HashMap::new();
+        // Étapes dont les avertissements diffèrent du journal : dites au bilan (bogue 22).
+        let mut warnings_changed: Vec<String> = Vec::new();
         for (i, line) in self.lines.iter().enumerate() {
             let step = i + 1;
             // Une étape annulée n'a ni résultat ni erreur : on la saute (AD-12).
@@ -600,13 +605,22 @@ impl<'a> Replay<'a> {
                     substitute(&mut again, &back);
                     // Un journal d'avant le bogue 12 cite une couche posée par son radical : le
                     // rejeu, qui la nomme lisiblement, retente la comparaison avec ce radical.
-                    same_result(&again, kept) || {
+                    let mut verdict = compare_result(&again, kept);
+                    if verdict == Sameness::Different {
                         let stems = self.produced_stems(i);
-                        !stems.is_empty() && {
+                        if !stems.is_empty() {
                             with_stem_names(&mut again, &stems);
-                            same_result(&again, kept)
+                            verdict = compare_result(&again, kept);
                         }
                     }
+                    // Les avertissements ne se comparent pas (bogue 22) : leur écart va au bilan.
+                    // Une liste gardée vide et un rejeu sans avertissement disent la même chose.
+                    if verdict == Sameness::WarningsAside
+                        && kept_warnings(kept).is_none_or(|old| old != warnings_of(&again))
+                    {
+                        warnings_changed.push(warnings_change(step, id, kept, &again));
+                    }
+                    verdict != Sameness::Different
                 }
                 (Err(e), None, Some(Value::String(code))) => e.code() == code,
                 _ => false,
@@ -665,12 +679,34 @@ impl<'a> Replay<'a> {
         }
         let mut warnings = self.warnings.clone();
         warnings.extend(self.chain_warnings());
+        warnings.extend(warnings_changed);
         Ok(ReplayReport {
             steps: replayed,
             identical: true,
             warnings,
         })
     }
+}
+
+/// Phrase du bilan pour une étape dont seuls les avertissements diffèrent du journal : ce que
+/// portait la ligne (« (résumé) » quand elle est résumée) et ce que rend le rejeu (bogue 22).
+fn warnings_change(step: usize, id: &str, kept: &Value, again: &Value) -> String {
+    let list = |warnings: Vec<String>| {
+        if warnings.is_empty() {
+            "aucun".to_string()
+        } else {
+            warnings
+                .iter()
+                .map(|w| format!("« {w} »"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    };
+    let logged = kept_warnings(kept).map_or_else(|| "(résumé)".to_string(), list);
+    let now = list(warnings_of(again));
+    format!(
+        "Étape {step} : les avertissements de {id} diffèrent du journal (journal : {logged} ; rejeu : {now}) ; le rejeu continue, ils ne sont pas comparés."
+    )
 }
 
 /// Pose, dans tout objet de `value` dont le `layer_id` est dans `stems`, son `name` au radical

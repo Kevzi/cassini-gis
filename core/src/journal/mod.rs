@@ -40,7 +40,9 @@ pub(crate) use paths::relativize;
 use paths::{normalize, posix, relative_to};
 use replay::*;
 pub use replay::{Replay, ReplayReport};
-use summary::{same_result, summarize};
+#[cfg(test)]
+use summary::same_result;
+use summary::{compare_result, kept_warnings, summarize, warnings_of, Sameness};
 
 use crate::commands::layer_open_raster::OPEN_RASTER;
 use crate::commands::layer_open_vector::OPEN_VECTOR;

@@ -241,7 +241,10 @@ Aucun paramètre :
 
 Réponse en cas de succès : `{"steps": 3, "identical": true}`, plus `warnings` (liste de
 textes, absente quand elle est vide) pour les entrées hors du projet et les chaînes dont la
-version a changé depuis le journal : le rejeu va au bout malgré eux. Il s'arrête au
+version a changé depuis le journal : le rejeu va au bout malgré eux. Les avertissements
+d'un export PDF (`warnings` du résultat) ne sont plus comparés : s'ils diffèrent de ceux du
+journal, une phrase « Étape k : … » le dit dans ces `warnings`, sauf pour une ligne résumée
+qui en portait déjà, qui diverge encore. Il s'arrête au
 premier écart et répond l'erreur `replay.diverged`, dont le `step` est l'étape fautive
 et dont le message nomme la commande.
 
