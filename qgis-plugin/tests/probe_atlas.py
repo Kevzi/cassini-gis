@@ -20,10 +20,17 @@ Ce que la sonde constate (le plan interdit de le supposer) :
    fichier. Algorithme en échec (sortie sous un fichier) : `layout.export_failed`, aucun fichier,
    et le gestionnaire du projet est revenu à son état d'avant.
 5. Le projet (couches, mises en page) est inchangé après chaque appel.
+6. Légende repliée d'un atlas (bogue 24) : une couche de 300 classes hors des pages fait replier la
+   légende ; une couche catégorisée dont la 1re classe n'est que sur la 1re page figure à la légende
+   de chaque page par la classe que la page dessine ; une couche absente d'une page n'est pas à sa
+   légende ; une image RVB y garde « Rouge », « Vert », « Bleu ». L'export simple du même projet
+   garde le repli à un symbole (la couche catégorisée sur une ligne, l'image RVB sur son seul nom).
+   Le PDF de l'atlas est rendu en PNG (60 dpi, une image par page) à regarder.
 """
 
 import json
 import os
+import random
 import re
 import sys
 import tempfile
@@ -33,9 +40,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "qgis-plugin", "cassini_qgis"))
 
+from osgeo import gdal, osr  # noqa: E402
+
+gdal.UseExceptions()
 from qgis.analysis import QgsNativeAlgorithms  # noqa: E402
 from qgis.core import (  # noqa: E402
     QgsApplication,
+    QgsCategorizedSymbolRenderer,
+    QgsLayoutItemLegend,
+    QgsMarkerSymbol,
+    QgsPointXY,
+    QgsRendererCategory,
     QgsCoordinateReferenceSystem,
     QgsFeature,
     QgsGeometry,
@@ -44,7 +59,7 @@ from qgis.core import (  # noqa: E402
     QgsRasterLayer,
     QgsVectorLayer,
 )
-from qgis.PyQt.QtCore import QCoreApplication, QTimer, QUrl  # noqa: E402
+from qgis.PyQt.QtCore import QCoreApplication, Qt, QTimer, QUrl  # noqa: E402
 from qgis.PyQt.QtNetwork import QNetworkRequest  # noqa: E402
 
 app = QgsApplication([], False)
@@ -303,7 +318,223 @@ def step_last():
     check("échec de l'algorithme : aucun fichier", not os.path.exists(bad))
     project_unchanged("après refus et échec")
     check("aucune requête réseau, de bout en bout", requests == [], requests)
+    step_folded()
+
+
+# -- 6. légende repliée d'un atlas (bogue 24) ------------------------------------------------------------
+FOLD_FILLERS = 75  # classes de la couche de remplissage, sur la 1re page : elles font replier la légende
+FAR_FILLERS = 300  # classes d'une couche hors des pages : elles font replier l'export simple, pas l'atlas
+fits = []  # (essai retenu, lignes de la légende) relevés par `fit_legend`, export par export
+_fit_legend = layout_export.fit_legend
+
+
+def _legend_rows(legend):
+    model = legend.model()
+    rows = {}
+    for node in model.rootGroup().findLayers():
+        rows[node.layer().name()] = {
+            "title": node.name(),
+            "texts": [str(n.data(Qt.ItemDataRole.DisplayRole) or "") for n in model.layerLegendNodes(node)],
+        }
+    return rows
+
+
+def _spy_fit_legend(layout, legend, *args, **kwargs):
+    result = _fit_legend(layout, legend, *args, **kwargs)
+    fits.append((result[0], _legend_rows(legend)))
+    return result
+
+
+layout_export.fit_legend = _spy_fit_legend
+
+
+def point_layer(name, rows):
+    """Couche de points en mémoire : `rows` = [(classe, x, y)] en Lambert-93, x et y relatifs."""
+    layer = QgsVectorLayer("Point?field=cat:string&crs=EPSG:2154", name, "memory")
+    features = []
+    for cat, x, y in rows:
+        feature = QgsFeature(layer.fields())
+        feature.setAttributes([cat])
+        feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(900000 + x, 6500000 + y)))
+        features.append(feature)
+    layer.dataProvider().addFeatures(features)
+    layer.updateExtents()
+    return layer
+
+
+def categorize(layer, names):
+    rnd = random.Random(24)
+    categories = []
+    for name in names:
+        symbol = QgsMarkerSymbol.createSimple({"name": "circle", "size": "3",
+                                               "color": "%d,%d,%d" % (rnd.randrange(256), rnd.randrange(256),
+                                                                      rnd.randrange(256))})
+        categories.append(QgsRendererCategory(name, symbol, name))
+    layer.setRenderer(QgsCategorizedSymbolRenderer("cat", categories))
+
+
+def write_rgb(path):
+    """Image RVB de 10 m couvrant les trois zones et leur marge."""
+    width, height = 800, 240
+    ds = gdal.GetDriverByName("GTiff").Create(path, width, height, 3, gdal.GDT_Byte)
+    ds.SetGeoTransform((899500, 10, 0, 6501700, 0, -10))
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(2154)
+    ds.SetProjection(srs.ExportToWkt())
+    for band, base in zip((1, 2, 3), (90, 140, 70)):
+        ds.GetRasterBand(band).WriteRaster(0, 0, width, height,
+                                           bytes((base + (i % width) // 8) % 256 for i in range(width * height)))
+    ds = None
+
+
+def step_folded():
+    global layer_ids_before
+    # La classe « Gare » n'est que sur la 1re page (Alpha) ; « Arrêt » est sur les trois.
+    classes = point_layer("arrêts", [("Gare", 300, 300)] + [("Arrêt", x + 700, 700) for x in (0, 3000, 6000)])
+    categorize(classes, ["Gare", "Arrêt"])
+    isolated = point_layer("point isolé", [("x", 500, 200)])  # sur la 1re page seulement
+    fillers = point_layer("remplissage", [("classe %03d" % n, 50 + (n % 20) * 45, 50 + (n // 20) * 40)
+                                          for n in range(FOLD_FILLERS)])
+    categorize(fillers, ["classe %03d" % n for n in range(FOLD_FILLERS)])
+    far = point_layer("remplissage lointain", [("lointain %03d" % n, 20 * n, -1500) for n in range(FAR_FILLERS)])
+    categorize(far, ["lointain %03d" % n for n in range(FAR_FILLERS)])
+    rgb_path = out("ortho.tif")
+    write_rgb(rgb_path)
+    ortho = QgsRasterLayer(rgb_path, "ortho", "gdal")
+    check("repli : image RVB lisible, rendue en couleurs", ortho.isValid() and layout_export.is_color_image(ortho))
+    hide(empty)
+    for layer in (classes, isolated, fillers, far):
+        project.addMapLayer(layer)
+    project.addMapLayer(ortho, False)
+    root.insertLayer(len(root.children()), ortho)  # sous les vecteurs, comme une orthophoto
+    state_fold.update(classes=classes, isolated=isolated, fillers=fillers, ortho=ortho)
+    layer_ids_before = sorted(project.mapLayers())
+    del fits[:]
+    simple({"title": "Carte repliée", "out": out("7-layout.export_pdf.pdf")}, "repli_simple", step_folded_simple_done)
+
+
+state_fold = {}
+
+
+def step_folded_simple_done():
+    result, error = outcomes["repli_simple"]
+    check("repli, export simple : pas d'erreur", error is None, error and (error.code, error.message))
+    if not fits:
+        check("repli, export simple : légende relevée", False)
+        finish()
+        return
+    step, rows = fits[-1]
+    check("repli, export simple : la légende est repliée (essai %s)" % (step,), step[2])
+    arrets = rows.get("arrêts", {}).get("texts")
+    check("repli, export simple : la couche catégorisée sur une seule ligne, à son nom (%s)" % arrets,
+          arrets == ["arrêts"], rows.get("arrêts"))
+    ortho = rows.get("ortho", {}).get("texts")
+    check("repli, export simple : l'image RVB sur son seul nom, sans nœud (%s)" % ortho, ortho == [], rows.get("ortho"))
+    project_unchanged("repli, export simple")
+    check_folded_atlas_pages()
+    atlas({"title": "Atlas replié", "coverage_layer_id": coverage.id(), "label_field": "nom",
+           "out": out("8-layout.export_atlas.pdf")}, "repli_atlas", step_folded_atlas_done)
+
+
+# Classes attendues de la couche « arrêts » et présence du point isolé, page par page.
+FOLD_PAGES = {"Alpha": (["Gare", "Arrêt"], True), "Bravo": (["Arrêt"], False), "Charlie": (["Arrêt"], False)}
+
+
+def legend_inside(layout, legend):
+    """Bogue 24 : la légende dessinée sur la page reste dans sa place. Rend (dans la place, contenu
+    dans le cadre, détail) : le cadre de l'élément est dans la place de la légende (A4 paysage), et le
+    contenu que QGIS dessine (`legend_content_size`, filtre de la page compris) dans le cadre."""
+    legend.refresh()
+    if legend.resizeToContents():
+        legend.adjustBoxSize()
+    x, y, w, h = layout_export.page_frames(None)["legend"]
+    pos, rect = legend.positionWithUnits(), legend.rect()
+    cw, ch = layout_export.legend_content_size(layout, legend)
+    tol = 0.5
+    placed = (pos.x() >= x - tol and pos.y() >= y - tol and pos.x() + rect.width() <= x + w + tol
+              and pos.y() + rect.height() <= y + h + tol)
+    contained = cw <= rect.width() + tol and ch <= rect.height() + tol
+    detail = "cadre %.1f × %.1f mm à (%.1f, %.1f), contenu %.1f × %.1f mm, place %.0f × %.0f mm" % (
+        rect.width(), rect.height(), pos.x(), pos.y(), cw, ch, w, h)
+    return placed, contained, detail
+
+
+def check_folded_atlas_pages():
+    """Atlas replié (la 1re page porte les classes du remplissage), puis atlas qui tient sans
+    repli (remplissage masqué, ligne 5 de la matrice du bogue 24). Le remplissage lointain, hors
+    des pages, reste visible dans les deux : il ne fait replier ni l'un ni l'autre."""
+    check_atlas_case("repli, atlas", True)
+    root.findLayer(state_fold["fillers"].id()).setItemVisibilityChecked(False)
+    try:
+        check_atlas_case("sans repli, atlas", False)
+    finally:
+        root.findLayer(state_fold["fillers"].id()).setItemVisibilityChecked(True)
+
+
+def check_atlas_case(label, folded):
+    backend = layout_export.LayoutBackend()
+    mounted = layout_export.mount_atlas(coverage, "Atlas", "nom", backend=backend)
+    try:
+        step = backend.legend_step
+        print("       %s : essai retenu %s, tient %s" % (label, step, backend.legend_fits))
+        check("%s : légende %s (essai %s)" % (label, "repliée" if folded else "non repliée", step),
+              step is not None and step[2] == folded and backend.legend_fits)
+        layout = mounted.layout
+        legend = [i for i in layout.items() if isinstance(i, QgsLayoutItemLegend)][0]
+        check("%s : le filtre de la légende sur la carte est posé" % label, legend.legendFilterByMapEnabled())
+        check("%s : cadre de la légende fixe" % label, not legend.resizeToContents())
+        atlas_ = layout.atlas()
+        for index in range(mounted.page_count):
+            atlas_.seekTo(index)
+            nom = atlas_.layout().reportContext().feature()["nom"]
+            layout_export.settle_legend_filter(layout, legend)
+            rows = {k: v for k, v in _legend_rows(legend).items() if v["texts"]}
+            wanted, isolated = FOLD_PAGES[nom]
+            arrets = rows.get("arrêts", {}).get("texts")
+            check("%s « %s » : « arrêts » par les classes de la page %s (%s)" % (label, nom, wanted, arrets),
+                  arrets == wanted, rows.get("arrêts"))
+            check("%s « %s » : point isolé %s la légende" % (label, nom, "à" if isolated else "hors de"),
+                  ("point isolé" in rows) == isolated, sorted(rows))
+            fillers_shown = folded and isolated  # le remplissage n'est que sur la 1re page
+            check("%s « %s » : remplissage %s la légende" % (label, nom, "à" if fillers_shown else "hors de"),
+                  ("remplissage" in rows) == fillers_shown, sorted(rows))
+            check("%s « %s » : remplissage lointain hors de la légende" % (label, nom),
+                  "remplissage lointain" not in rows, sorted(rows))
+            ortho = rows.get("ortho", {}).get("texts")
+            check("%s « %s » : image RVB à « Rouge », « Vert », « Bleu » (%s)" % (label, nom, ortho),
+                  ortho == ["Rouge", "Vert", "Bleu"], rows.get("ortho"))
+            placed, contained, detail = legend_inside(layout, legend)
+            check("%s « %s » : légende dans sa place et dessinée entière (%s)" % (label, nom, detail),
+                  placed and contained, detail)
+            print("       page %s : %s" % (nom, {k: (v["texts"] if len(v["texts"]) < 6 else "%d nœuds" % len(v["texts"]))
+                                            for k, v in rows.items()}))
+    finally:
+        mounted.remove()
+
+
+def step_folded_atlas_done():
+    result, error = outcomes["repli_atlas"]
+    path = out("8-layout.export_atlas.pdf")
+    check("repli, atlas : pas d'erreur", error is None, error and (error.code, error.message))
+    check("repli, atlas : un PDF de trois pages", os.path.isfile(path) and page_count(path) == 3,
+          os.path.isfile(path) and page_count(path))
+    project_unchanged("repli, atlas")
+    for pdf in (path, out("7-layout.export_pdf.pdf")):
+        if os.path.isfile(pdf):
+            render_png(pdf)
+    check("aucune requête réseau, repli compris", requests == [], requests)
     finish()
+
+
+def render_png(pdf):
+    """Une PNG par page à côté du PDF (60 dpi), comme `gdal_translate --config GDAL_PDF_DPI 60`."""
+    gdal.SetConfigOption("GDAL_PDF_DPI", "60")
+    count = page_count(pdf) or 1
+    for n in range(1, count + 1):
+        src = pdf if count == 1 else "PDF:%d:%s" % (n, pdf)
+        png = pdf[:-4] + ("" if count == 1 else "-page%d" % n) + ".png"
+        gdal.Translate(png, src, format="PNG")
+        print("PNG : %s" % png)
 
 
 QTimer.singleShot(0, protect(step_atlas))

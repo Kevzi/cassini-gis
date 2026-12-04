@@ -896,6 +896,183 @@ class LegendFitTest(unittest.TestCase):
         self.assertEqual(layout_export.LEGEND_STEPS[-1], (0.4, 3, True))
 
 
+class CollapsedNodeTest(unittest.TestCase):
+    """Bogue 24 : repli de la légende, une couche à un symbole (export simple) ou entière (atlas)."""
+
+    node = staticmethod(layout_export.collapsed_node)
+
+    def test_the_simple_export_keeps_the_first_class_the_map_draws(self):
+        self.assertEqual(self.node(["symbol", "symbol", "symbol"], [1, 2], False, False), (1, True))
+
+    def test_the_simple_export_falls_back_to_the_first_symbol_when_the_filter_kept_none(self):
+        self.assertEqual(self.node(["simple", "symbol", "symbol"], [], False, False), (1, True))
+
+    def test_the_simple_export_skips_a_band_label_and_keeps_a_ramp_unlabelled(self):
+        self.assertEqual(self.node(["simple", "other"], [0, 1], False, False), (1, False))
+
+    def test_the_simple_export_names_a_layer_without_symbol_by_its_title(self):
+        self.assertEqual(self.node(["simple"], [0], False, False), (None, False))
+        self.assertEqual(self.node([], [], False, False), (None, False))
+
+    def test_the_simple_export_says_a_color_image_by_its_name_alone(self):
+        self.assertEqual(self.node(["symbol", "symbol", "symbol"], [0, 1, 2], True, False), (None, False))
+
+    def test_an_atlas_keeps_every_node_of_a_classified_layer(self):
+        # La 1re classe absente de l'emprise de départ : rien n'est réduit, chaque page trie.
+        self.assertIsNone(self.node(["symbol", "symbol"], [1], False, True))
+        self.assertIsNone(self.node(["symbol", "symbol"], [], False, True))
+
+    def test_an_atlas_keeps_the_named_channels_of_a_color_image(self):
+        self.assertIsNone(self.node(["symbol", "symbol", "symbol"], [0, 1, 2], True, True))
+
+    def test_the_wrap_width_is_one_column_minus_symbol_and_margin_with_a_floor(self):
+        wrap = layout_export.atlas_wrap_width
+        margin = layout_export.LEGEND_WRAP_MARGIN
+        self.assertAlmostEqual(wrap(72, 3, 2.8), 24 - 2.8 - margin)
+        self.assertAlmostEqual(wrap(72, 1, 7), 72 - 7 - margin)
+        # Les colonnes de libellés coupés, symbole et marge compris, tiennent dans le cadre.
+        for columns in (1, 2, 3):
+            self.assertLessEqual(columns * (wrap(72, columns, 2.8) + 2.8 + margin), 72 + 1e-9)
+        # Une place trop étroite pour ses colonnes : plancher `ATLAS_WRAP_MIN` (la légende y sera
+        # coupée, le cadre restant borné), jamais une largeur nulle ou négative.
+        self.assertEqual(wrap(10, 3, 5), layout_export.ATLAS_WRAP_MIN)
+
+    def test_the_atlas_pages_measured_are_all_of_them_up_to_thirty_then_evenly_spaced(self):
+        sample = layout_export.atlas_sample
+        self.assertEqual(sample(0), [])
+        self.assertEqual(sample(3), [0, 1, 2])
+        self.assertEqual(sample(30), list(range(30)))
+        many = sample(1000)
+        self.assertEqual(len(many), 30)
+        self.assertEqual((many[0], many[-1]), (0, 999))
+        self.assertEqual(many, sorted(many))
+        self.assertEqual(many, sample(1000))  # toujours les mêmes pages
+
+    def test_only_the_atlas_asks_compose_for_an_atlas_legend(self):
+        # Sans QGIS, `mount_atlas` ne se joue pas : son appel de `compose` reste relu dans le source.
+        import inspect
+
+        self.assertIn("atlas=True", inspect.getsource(layout_export.mount_atlas))
+
+
+class FitLegendTest(unittest.TestCase):
+    """`fit_legend` joué sur des doublures de QGIS : export simple et atlas (bogue 24)."""
+
+    class Legend:
+        def __init__(self):
+            self.columns, self.wraps, self.resizes, self.resize_to_contents = 1, [], [], True
+            self.symbol = (7.0, 4.0)
+            self.styles = {}
+
+        def style(self, key):
+            import types
+
+            size = self.styles.setdefault(key, 10.0)
+            text = types.SimpleNamespace(size=lambda: size)
+            text.setSize = lambda v, key=key: self.styles.__setitem__(key, v)
+            return types.SimpleNamespace(textFormat=lambda: text, setTextFormat=lambda _t: None)
+
+        def setStyle(self, _key, _style):
+            pass
+
+        def symbolWidth(self):
+            return self.symbol[0]
+
+        def symbolHeight(self):
+            return self.symbol[1]
+
+        def setSymbolWidth(self, v):
+            self.symbol = (v, self.symbol[1])
+
+        def setSymbolHeight(self, v):
+            self.symbol = (self.symbol[0], v)
+
+        def setColumnCount(self, n):
+            self.columns = n
+
+        def setSplitLayer(self, _split):
+            pass
+
+        def setAutoWrapLinesAfter(self, mm):
+            self.wraps.append((self.columns, mm))
+
+        def setResizeToContents(self, flag):
+            self.resize_to_contents = flag
+
+        def attemptResize(self, size):
+            self.resizes.append((size.w, size.h))
+
+    def run_fit(self, heights, atlas, pages=False):
+        """Légende dont la hauteur sur une colonne, texte entier, vaut `heights[page]` mm (page 0 :
+        cadrage de départ) ; rend (essai, tient, légende, pages mesurées)."""
+        import types
+        from unittest import mock
+
+        core = types.ModuleType("qgis.core")
+        core.QgsLayoutSize = lambda w, h: types.SimpleNamespace(w=w, h=h)
+        core.QgsLegendStyle = types.SimpleNamespace(Style=types.SimpleNamespace(
+            Title="title", Group="group", Subgroup="subgroup", SymbolLabel="label"))
+        legend = self.Legend()
+        current = {"page": 0}
+        seen = []
+
+        def size(_layout, lg):
+            shrink = lg.styles["label"] / 10.0
+            return 40 * shrink, heights[current["page"]] * shrink / lg.columns
+
+        def walk():
+            for page in range(1, len(heights)):
+                current["page"] = page
+                seen.append(page)
+                yield page
+
+        with mock.patch.dict(sys.modules, {"qgis": types.ModuleType("qgis"), "qgis.core": core}), \
+                mock.patch.object(layout_export, "settle_legend_filter", lambda *_: None), \
+                mock.patch.object(layout_export, "legend_content_size", size), \
+                mock.patch.object(layout_export, "collapse_legend", lambda *_: None):
+            step, fits = layout_export.fit_legend(None, legend, 72, 173, None, atlas=atlas,
+                                                  pages=walk if pages else None)
+        return step, fits, legend, seen
+
+    def test_an_atlas_is_measured_on_its_pages_not_on_the_starting_frame(self):
+        # Cadrage de départ : 2 000 mm de légende ; les pages : 100 et 150 mm.
+        step, fits, _, seen = self.run_fit([2000, 100, 150], atlas=True, pages=True)
+        self.assertEqual(step, (1.0, 1, False))
+        self.assertTrue(fits)
+        self.assertEqual(sorted(set(seen)), [1, 2])
+        step, _, _, _ = self.run_fit([2000, 100, 300], atlas=True, pages=True)
+        self.assertEqual(step, (1.0, 2, False))  # la plus grande page décide
+
+    def test_an_atlas_legend_frame_is_always_its_whole_place(self):
+        for heights in ([100, 100], [2000, 2000], [100000, 100000]):
+            _, _, legend, _ = self.run_fit(heights, atlas=True, pages=True)
+            self.assertFalse(legend.resize_to_contents)
+            self.assertEqual(legend.resizes[-1], (72, 173))
+
+    def test_an_atlas_wraps_its_labels_on_several_columns_only(self):
+        _, _, legend, _ = self.run_fit([1000, 1000], atlas=True, pages=True)
+        # Un appel par essai, dans l'ordre de `LEGEND_STEPS` (l'essai retenu est reposé à la fin).
+        for (shrink, columns, collapsed), (seen_columns, mm) in zip(layout_export.LEGEND_STEPS, legend.wraps):
+            self.assertEqual(seen_columns, columns)
+            if columns == 1 and not collapsed:
+                self.assertEqual(mm, 0)
+            else:
+                self.assertGreater(mm, 0)
+        self.assertEqual(legend.wraps[0], (1, 0))
+        self.assertLess(legend.wraps[2][1], legend.wraps[1][1])  # 3 colonnes : plus étroit que 2
+        _, _, legend, _ = self.run_fit([100, 100], atlas=True, pages=True)
+        self.assertEqual(legend.wraps[-1], (1, 0))  # une colonne, texte entier : pas de retour
+
+    def test_the_simple_export_is_unchanged(self):
+        step, fits, legend, seen = self.run_fit([100, 5000], atlas=False)
+        self.assertEqual((step, fits), ((1.0, 1, False), True))
+        self.assertEqual((legend.wraps, legend.resize_to_contents, seen), ([], True, []))
+        self.assertEqual(legend.resizes, [(40.0, 100.0)])  # le cadre suit le contenu
+        _, fits, legend, _ = self.run_fit([100000], atlas=False)
+        self.assertFalse(fits)
+        self.assertFalse(legend.resize_to_contents)
+        self.assertEqual(legend.wraps, [])
+
 
 class MgrsHeaderSourcesTest(unittest.TestCase):
     """Epic 10, entrée 31 : carroyage MGRS, en-tête et pied de page, sources détaillées."""
