@@ -298,6 +298,25 @@ struct State<'a> {
     replayed_layers: HashSet<String>,
     /// `session.hello` vient d'être accepté : le préchauffage du modèle part après sa réponse.
     warm_due: bool,
+    /// Le fil de préchauffage lancé pendant la session (ticket 17 du backlog), attendu quand
+    /// l'état est détruit, à la fin de `serve`.
+    warmups: Warmups,
+}
+
+/// Les fils de préchauffage d'une session (ticket 17 du backlog). Ils sont attendus quand l'état
+/// est détruit : à la fin normale de `serve`, sur une erreur du canal, et aussi quand un panic
+/// défait la boucle. Ainsi le processus ne se termine jamais pendant qu'un fil est encore dans le
+/// moteur du modèle, ce qui le faisait mourir par SIGSEGV. Un préchauffage qui a paniqué ne
+/// change pas l'issue de la session.
+#[derive(Default)]
+struct Warmups(Vec<thread::JoinHandle<()>>);
+
+impl Drop for Warmups {
+    fn drop(&mut self) {
+        for handle in self.0.drain(..) {
+            let _ = handle.join();
+        }
+    }
 }
 
 /// Sert le canal jusqu'à la fermeture de l'entrée. Rend une erreur si la sortie
@@ -401,6 +420,7 @@ fn serve_with<'a>(
             next_call: 0,
             replayed_layers: HashSet::new(),
             warm_due: false,
+            warmups: Warmups::default(),
         };
         let outcome = loop {
             // Entrée fermée pendant un ordre : la fin a déjà été lue.
@@ -444,7 +464,9 @@ fn serve_with<'a>(
             }
             // Après la réponse à `session.hello` : l'extension a sa poignée de main (ticket 34).
             if std::mem::take(&mut state.warm_due) {
-                plans::warm(&state);
+                if let Some(handle) = plans::warm(&state) {
+                    state.warmups.0.push(handle);
+                }
             }
             if let Some(e) = link.failure.borrow_mut().take() {
                 break Err(e);
@@ -452,6 +474,9 @@ fn serve_with<'a>(
         };
         // Fin de session, quelle qu'en soit la cause : les relais sont prévenus, le canal fermé.
         link.external.close(external::Lost::SessionEnded);
+        // Puis l'état est détruit, et avec lui les préchauffages en cours sont attendus (`Warmups`,
+        // ticket 17 du backlog) avant que `serve` rende la main.
+        drop(state);
         outcome
     })
 }

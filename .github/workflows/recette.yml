@@ -51,7 +51,12 @@ jobs:
 
       # Le noyau se teste seul, sans les dépendances système de la coquille
       # (principe 4) : cette étape passe avant leur installation.
+      # RUST_BACKTRACE : un panic d'un binaire lancé par un test montre sa trace dans le
+      # journal (ticket 17 du backlog). Les tests de `serve` des modèles de cli/tests/end_to_end.rs
+      # nomment aussi le code de sortie ou le signal.
       - name: Tests du noyau
+        env:
+          RUST_BACKTRACE: 1
         run: cargo test -p cassini-core -p cassini-ai -p cassini -p cassini-training --locked
 
       # En release l'éditeur de liens peut écarter une commande que rien ne

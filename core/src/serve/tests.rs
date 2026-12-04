@@ -3121,6 +3121,63 @@ fn wait_warmed(warmed: &Warmed) -> (std::collections::BTreeSet<String>, bool) {
     warmed.lock().unwrap()[0].clone()
 }
 
+/// Ticket 17 du backlog : l'entrée qui se ferme pendant le préchauffage ne fait pas rendre la main
+/// à `serve` avant la fin du fil de préchauffage. Sinon le processus se termine pendant que ce fil
+/// est encore dans le moteur du modèle, et meurt par SIGSEGV (23 fois sur 500 le 2026-12-04).
+#[test]
+fn serve_waits_for_the_warmup_before_returning_when_the_input_closes() {
+    let (mut c, warmed) = warming_client();
+    c.hello_with(&["test.make"]);
+    // Le préchauffage de test dure 300 ms : l'entrée se ferme bien avant qu'il finisse.
+    let (_, result) = c.close();
+    result.unwrap();
+    assert_eq!(
+        warmed.lock().unwrap().len(),
+        1,
+        "serve a rendu la main avant la fin du préchauffage"
+    );
+}
+
+/// Ticket 17 du backlog : une sortie qui n'accepte plus d'écriture finit la session en erreur,
+/// et `serve` attend quand même la fin du préchauffage avant de rendre la main.
+#[test]
+fn serve_waits_for_the_warmup_before_returning_on_a_channel_error() {
+    /// Écrit la réponse à `session.hello`, puis refuse toute écriture.
+    struct FailsAfterHello(bool);
+    impl Write for FailsAfterHello {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let dir = temp_dir();
+    let project = project_in(&dir);
+    let mut composer = composer(demo_plan_for_warmup()).unwrap();
+    let warmed = Warmed::default();
+    composer.warmed = Some(warmed.clone());
+    let input = Cursor::new(format!(
+        "{}\n{}\n",
+        json!({"jsonrpc":"2.0","id":1,"method":"session.hello",
+            "params":{"protocol_version":2,"commands":["test.make"],"project":project}}),
+        json!({"jsonrpc":"2.0","id":2,"method":"command.run",
+            "params":{"command":"system.about","params":{}}}),
+    ));
+    let registry = scripted_registry();
+    let result = serve_with_composer(&registry, &composer, input, FailsAfterHello(false));
+    assert!(result.is_err());
+    assert_eq!(
+        warmed.lock().unwrap().len(),
+        1,
+        "serve a rendu la main avant la fin du préchauffage"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn warming_client() -> (Client, Warmed) {
     let mut composer = composer(demo_plan_for_warmup()).unwrap();
     let warmed = Warmed::default();
