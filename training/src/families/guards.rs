@@ -25,7 +25,6 @@ pub(super) const KNOWN_REFUSALS: &[&str] = &[
     NO_MULTI_ORIGIN,
     NO_GEOCODING,
     NO_IMAGE_EXPORT,
-    NO_TRAVEL_TIME,
     NO_FLOOD,
     NO_FLOW,
     NO_WATERSHED,
@@ -61,22 +60,39 @@ pub(super) const OTHER_REFUSALS: &[(&str, &[&str])] = &[
     (NO_MULTI_ORIGIN, &["multi_origin", "isochrones"]),
 ];
 
-/// Chaque refus de `refus_fonction_absente` et ses mots-clés, absents des identifiants du
-/// registre (minuscules ASCII).
-pub(super) const ABSENT_FUNCTIONS: &[(&str, &[&str])] = &[
-    (NO_GEOCODING, &["single_address", "address_lookup"]),
-    (NO_IMAGE_EXPORT, &["image", "png"]),
-    (NO_TRAVEL_TIME, &["travel_time"]),
-    (NO_FLOOD, &["flood"]),
-    (NO_FLOW, &["flow"]),
-    (NO_WATERSHED, &["watershed", "basin"]),
-    (NO_CUT_FILL, &["cut_fill", "volume"]),
-    (NO_SMOOTHING, &["smooth", "focal"]),
-    (NO_ROUGHNESS, &["rough", "rugos"]),
-    (NO_CATEGORIES, &["categorized", "unique_value"]),
-    (NO_LABELS, &["label"]),
-    (NO_OPACITY, &["opacity", "transparen"]),
-    (NO_PROPORTIONAL, &["proportional"]),
+/// Chaque refus de `refus_fonction_absente`, ses mots-clés absents des identifiants du registre
+/// (minuscules ASCII) et ses mots français absents de toute description française du registre
+/// (minuscules, accents et espaces permis) : un refus qui contredit une commande dont seule la
+/// description dit la fonction (la durée d'un trajet, que `network.shortest_path` rend ; bogue 19)
+/// est faux, et le test nomme la commande.
+pub(super) const ABSENT_FUNCTIONS: &[(&str, &[&str], &[&str])] = &[
+    (
+        NO_GEOCODING,
+        &["single_address", "address_lookup"],
+        &["adresse isolée", "adresse seule"],
+    ),
+    (NO_IMAGE_EXPORT, &["image", "png"], &["image", "png"]),
+    (NO_FLOOD, &["flood"], &["crue", "inondation"]),
+    (NO_FLOW, &["flow"], &["écoulement"]),
+    (NO_WATERSHED, &["watershed", "basin"], &["bassin versant"]),
+    (NO_CUT_FILL, &["cut_fill", "volume"], &["déblai", "remblai"]),
+    (NO_SMOOTHING, &["smooth", "focal"], &["lissage", "lisse"]),
+    (NO_ROUGHNESS, &["rough", "rugos"], &["rugosité"]),
+    // « catégorie » seul est dans `analysis.statistics_by_category`, qui compte par catégorie
+    // sans rien colorer.
+    (
+        NO_CATEGORIES,
+        &["categorized", "unique_value"],
+        &["catégorisé", "couleur par catégorie"],
+    ),
+    // « étiquette » seul est dans `layout.export_pdf` (les étiquettes du carroyage).
+    (NO_LABELS, &["label"], &["étiquetage", "étiquettes sur"]),
+    (
+        NO_OPACITY,
+        &["opacity", "transparen"],
+        &["opacité", "transparence"],
+    ),
+    (NO_PROPORTIONAL, &["proportional"], &["proportionnel"]),
 ];
 
 /// Un refus qui dit qu'aucune commande ne reprojette un point : faux depuis

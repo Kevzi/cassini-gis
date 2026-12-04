@@ -270,7 +270,9 @@ pub(super) fn bare_point(rng: &mut Rng, o: &Origin) -> String {
 /// 458 500 / 5 404 000 (UTM 31N) » : `network.shortest_path` seul, sur la couche de routes de
 /// l'inventaire, avec un mode fermé (`walk` ou `car`) et deux points portant leur code EPSG
 /// (UTM 31N ou 32N, Lambert-93, WGS84). Jamais `geo.distance_azimuth` ni un chemin de moindre
-/// coût du terrain : la phrase nomme un réseau, pas un relief.
+/// coût du terrain : la phrase nomme un réseau, pas un relief. « Combien de temps faut-il en
+/// voiture pour aller de A à B » est le même plan : la commande rend la durée du trajet avec sa
+/// longueur (bogue 19), jamais un refus.
 pub(super) fn plus_court_chemin(rng: &mut Rng) -> Option<Example> {
     let mut b = Builder::new();
     let network = network(rng, &mut b);
@@ -290,7 +292,7 @@ pub(super) fn plus_court_chemin(rng: &mut Rng) -> Option<Example> {
     } else {
         String::new()
     };
-    let (body, q) = match rng.below(7) {
+    let (body, q) = match rng.below(10) {
         0 => (
             format!("Calcule le chemin le plus court {words} entre {a} et {z}{via}"),
             false,
@@ -313,6 +315,19 @@ pub(super) fn plus_court_chemin(rng: &mut Rng) -> Option<Example> {
         ),
         5 => (
             format!("Je veux aller {words} de {a} à {z}{via} par le chemin le plus court"),
+            false,
+        ),
+        // La durée d'un trajet (bogue 19) : la commande la rend en secondes.
+        6 => (
+            format!("Combien de temps faut-il {words} pour aller de {a} à {z}{via}"),
+            true,
+        ),
+        7 => (
+            format!("En combien de temps relie-t-on {a} et {z} {words}{via}"),
+            true,
+        ),
+        8 => (
+            format!("Calcule la durée du trajet {words} entre {a} et {z}{via}"),
             false,
         ),
         _ => (

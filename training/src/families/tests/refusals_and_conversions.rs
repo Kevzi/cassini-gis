@@ -7,8 +7,8 @@ fn what_is_refused_as_absent_is_absent_from_the_registry() {
     // ; chaque refus est rendu au moins une fois, aucun ne dit qu'aucune commande ne change le
     // style, ne retire ou n'exporte une couche, et un tiers des exemples sont des plans voisins.
     let registry = cassini_core::registry::Registry::standard();
-    for (reason, words) in ABSENT_FUNCTIONS {
-        assert!(!words.is_empty(), "{reason}");
+    for (reason, words, mots) in ABSENT_FUNCTIONS {
+        assert!(!words.is_empty() && !mots.is_empty(), "{reason}");
         assert!(!reason.contains('?'), "{reason}");
         for word in *words {
             assert!(
@@ -17,6 +17,24 @@ fn what_is_refused_as_absent_is_absent_from_the_registry() {
             );
             for spec in registry.specs() {
                 assert!(!spec.id.contains(word), "{} contient « {word} »", spec.id);
+            }
+        }
+        // Bogue 19 : un identifiant anglais ne dit pas tout ce qu'une commande rend (la durée
+        // d'un trajet est dans `network.shortest_path`) ; la description française le dit.
+        for mot in *mots {
+            assert!(
+                !mot.is_empty()
+                    && mot
+                        .chars()
+                        .all(|c| (c.is_alphabetic() && !c.is_uppercase()) || c == ' ' || c == '\''),
+                "{mot}"
+            );
+            for spec in registry.specs() {
+                assert!(
+                    !spec.description_fr.to_lowercase().contains(mot),
+                    "le refus « {reason} » est contredit par {}, dont la description dit « {mot} »",
+                    spec.id
+                );
             }
         }
     }
@@ -80,7 +98,7 @@ fn what_is_refused_as_absent_is_absent_from_the_registry() {
         assert_eq!(e.expected["kind"], "refusal", "{}", e.request);
         let reason = e.expected["reason"].as_str().unwrap();
         assert!(
-            ABSENT_FUNCTIONS.iter().any(|(r, _)| *r == reason),
+            ABSENT_FUNCTIONS.iter().any(|(r, _, _)| *r == reason),
             "{reason}"
         );
         let r = e.request.to_lowercase();
@@ -508,8 +526,8 @@ fn every_learned_refusal_is_a_known_constant_and_line_of_sight_wordings_never_a_
     let registry = cassini_core::registry::Registry::standard();
     let keyed: Vec<(&str, &[&str])> = ABSENT_FUNCTIONS
         .iter()
-        .chain(OTHER_REFUSALS)
-        .copied()
+        .map(|(r, words, _)| (*r, *words))
+        .chain(OTHER_REFUSALS.iter().copied())
         .collect();
     assert_eq!(keyed.iter().map(|(r, _)| *r).collect::<HashSet<_>>(), known);
     assert_eq!(keyed.len(), known.len());
@@ -531,7 +549,7 @@ fn every_learned_refusal_is_a_known_constant_and_line_of_sight_wordings_never_a_
     for reason in KNOWN_REFUSALS {
         assert!(!reason.contains('?') && reason.ends_with('.'), "{reason}");
     }
-    for (reason, _) in ABSENT_FUNCTIONS {
+    for (reason, _, _) in ABSENT_FUNCTIONS {
         assert!(known.contains(reason), "{reason}");
     }
     let mut seen = HashSet::new();

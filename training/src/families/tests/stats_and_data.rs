@@ -136,6 +136,27 @@ fn a_shortest_path_request_has_one_call_on_the_roads_with_a_closed_mode_and_two_
 }
 
 #[test]
+fn a_travel_time_request_is_a_shortest_path_and_never_a_refusal() {
+    // Bogue 19 : `network.shortest_path` rend la durée du trajet ; la demander est le même plan
+    // que le plus court chemin, et `refus_fonction_absente` ne la refuse plus.
+    let asks_duration = |r: &str| {
+        let r = r.to_lowercase();
+        r.contains("durée") || r.contains("combien de temps")
+    };
+    let mut timed = 0;
+    for e in valid(plus_court_chemin, 500) {
+        assert_eq!(commands(&e), ["network.shortest_path"], "{}", e.request);
+        timed += usize::from(asks_duration(&e.request));
+    }
+    assert!(timed > 0, "{timed}");
+    for e in valid(refus_fonction_absente, 1500) {
+        if e.expected["kind"] == "refusal" {
+            assert!(!asks_duration(&e.request), "{}", e.request);
+        }
+    }
+}
+
+#[test]
 fn a_titled_pdf_export_may_name_a_layer_and_gives_the_scale_only_when_written() {
     let (mut scaled, mut bare) = (0, 0);
     for e in valid(export_pdf_titre_thematique, 600) {

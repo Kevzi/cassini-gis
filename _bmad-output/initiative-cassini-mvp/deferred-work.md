@@ -1514,3 +1514,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-cassini-serve-plante-au-hasard-dans-la-recette-plan.md`
   summary: Les autres tests qui lancent `serve` ou `mcp` (cli/tests/parity.rs, cli/tests/mcp.rs, `child.wait().unwrap().success()` dans end_to_end.rs, cli/tests/support/qgis_session.rs) échouent sans nommer le code de sortie ni le signal.
   evidence: Relecture du bug 17 ; seuls les trois `serve a échoué` de `serve_with_models` et voisins affichent `ExitStatus` en clair.
+
+## Deferred from: bug 19 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-la-chaine-d-entrainement-contredit-le-catalogue-sur-les-rasters-listes-et-la-duree-d-un-trajet-plan.md`
+  summary: la barre `ai/tests/echelle_utm_reel` attend encore un refus pour EU36 (« Donne le temps de trajet en voiture entre … et … »), alors que `network.shortest_path` rend la durée ; la doc (`docs/entrainement-du-modele.md`, ligne de `echelle_utm_reel`) dit encore que le registre ne la calcule pas.
+  evidence: le bug 19 ne change que la chaîne d'entraînement ; changer l'attendu d'une barre change la note du modèle installé et demande sa propre décision (plan ou question selon l'inventaire de la barre).
