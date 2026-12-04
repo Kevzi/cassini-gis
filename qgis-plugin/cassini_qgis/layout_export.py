@@ -85,6 +85,14 @@ Un id absent des couches visibles est ignoré ; sans
 couche de `frame` visible, le cadrage d'avant. La couche du projet garde nom, style, visibilité et
 place dans l'arbre. Sans `focus`, le fond est appelé exactement comme avant.
 
+Sorties opaques d'un projet d'avant (bogue 23 du backlog). Une sortie de polygones de Cassini
+(nom selon `OUTPUT_NAME`) au symbole simple plein, hors `focus`, posée au-dessus d'une couche
+dessinée de points ou de lignes (projet d'avant les bogues 3 et 7) ferait de la carte un aplat :
+sur la page seule, un clone en mémoire éclairci comme une surface ajoutée (`soft_fill`) la
+remplace, rangé sous ces couches mais jamais sous une surface (`soft_outputs`). La couche du projet
+garde son style et sa place ; une couche de l'utilisateur ou une sortie déjà éclaircie ou stylée
+n'est pas touchée. Pas dans un atlas, comme les rampes arrondies.
+
 La mise en page de QGIS ne tourne pas hors du fil principal : l'export est synchrone
 (commande non annulable). Accès à QGIS par un « fond » injectable ; `LayoutBackend` est
 le seul endroit qui touche `qgis.core`, les tests mettent une doublure.
@@ -99,12 +107,14 @@ import unicodedata
 try:  # importés à plat par les tests, en paquet par QGIS
     from .gestures import GestureError
     from .inventory import QgisBackend, _ReadGesture, _union, source_name
+    from .layer_add import QgisBackend as PlacingBackend
     from .point_transform import UNKNOWN_CRS
     from .style_gestures import QgisBackend as StyleBackend
     from .style_gestures import install_legend, normalize_style
 except ImportError:  # pragma: no cover
     from gestures import GestureError
     from inventory import QgisBackend, _ReadGesture, _union, source_name
+    from layer_add import QgisBackend as PlacingBackend
     from point_transform import UNKNOWN_CRS
     from style_gestures import QgisBackend as StyleBackend
     from style_gestures import install_legend, normalize_style
@@ -599,6 +609,97 @@ def highlighted_clone(layer, style):
     return clone
 
 
+def soft_outputs(entries):
+    """Ordre de la carte et sorties à éclaircir sur la page d'un export (bogue 23 du backlog).
+
+    `entries` décrit les couches dessinées, de haut en bas : `(genre, nom, plein, mise en
+    évidence)`, le genre étant celui de `layer_add.surface_slot` (`point`, `line`, `polygon`,
+    `raster`, `none`, `other`), `plein` vrai pour un symbole simple au remplissage opaque, `mise en
+    évidence` vrai pour un résultat de `focus`. Une sortie de polygones de Cassini (nom selon
+    `OUTPUT_NAME`) pleine, hors `focus`, posée au-dessus d'une couche de points ou de lignes (projet
+    d'avant les bogues 3 et 7) est à éclaircir. Elle descend en passant les couches de points, de
+    lignes, sans géométrie et les autres sorties qui descendent, et s'arrête au-dessus de la
+    première surface (polygone qui reste, raster, autre genre), sinon en bas : elle ne passe jamais
+    sous une surface opaque de l'utilisateur, qui la cacherait. Sans point ni ligne passé, elle
+    reste à sa place, éclaircie. Les sorties gardent leur ordre entre elles. Rend `(ordre,
+    éclaircies)` : la liste des index dans le nouvel ordre, et les index à éclaircir. Rien à
+    faire : l'ordre d'origine et `[]`."""
+    lowest = max((i for i, entry in enumerate(entries) if entry[0] in ("point", "line")), default=-1)
+    softened = [
+        i for i, (kind, name, plain, focused) in enumerate(entries)
+        if i < lowest and kind == "polygon" and plain and not focused and output_step(name) is not None
+    ]
+    if not softened:
+        return list(range(len(entries))), []
+    moving = set(softened)
+    passed = ("point", "line", "none")
+    stops = {}  # index de la surface au-dessus de laquelle chaque sortie se pose, ou len
+    for i in softened:
+        stops[i] = next(
+            (j for j in range(i + 1, len(entries)) if j not in moving and entries[j][0] not in passed),
+            len(entries),
+        )
+    order = []
+    for j in range(len(entries)):
+        if j in moving:
+            continue
+        order += [i for i in softened if stops[i] == j]
+        order.append(j)
+    order += [i for i in softened if stops[i] == len(entries)]
+    return order, softened
+
+
+def drawn_kind(layer):
+    """Genre d'une couche dessinée, au sens de `soft_outputs`."""
+    from qgis.core import Qgis, QgsRasterLayer, QgsVectorLayer
+
+    if isinstance(layer, QgsRasterLayer):
+        return "raster"
+    if not isinstance(layer, QgsVectorLayer):
+        return "other"
+    return {
+        Qgis.GeometryType.Point: "point",
+        Qgis.GeometryType.Line: "line",
+        Qgis.GeometryType.Polygon: "polygon",
+        Qgis.GeometryType.Null: "none",
+        Qgis.GeometryType.Unknown: "none",
+    }.get(layer.geometryType(), "other")
+
+
+def is_plain_fill(layer):
+    """Vrai si la couche vecteur se dessine d'un symbole simple au remplissage plein et opaque :
+    rendu à symbole unique, une seule couche de symbole, remplissage simple uni, couleur, symbole
+    et couche sans transparence. Un dégradé, des catégories, un motif ou un remplissage déjà
+    éclairci ne le sont pas."""
+    from qgis.PyQt.QtCore import Qt
+    from qgis.core import QgsSimpleFillSymbolLayer, QgsSingleSymbolRenderer, QgsVectorLayer
+
+    if not isinstance(layer, QgsVectorLayer) or not isinstance(layer.renderer(), QgsSingleSymbolRenderer):
+        return False
+    symbol = layer.renderer().symbol()
+    if symbol is None or symbol.symbolLayerCount() != 1:
+        return False
+    fill = symbol.symbolLayer(0)
+    return (
+        isinstance(fill, QgsSimpleFillSymbolLayer)
+        and fill.brushStyle() == Qt.BrushStyle.SolidPattern
+        and fill.fillColor().alpha() == 255
+        and symbol.opacity() >= 1.0
+        and layer.opacity() >= 1.0
+    )
+
+
+def soft_clone(layer):
+    """Clone en mémoire d'une sortie opaque, éclairci comme une surface ajoutée (`soft_fill`,
+    retouche de `layer_add`, sans relire le style du fichier) ; None s'il ne se clone pas. Le
+    clone n'est jamais ajouté au projet : la couche d'origine garde son style."""
+    clone = layer.clone()
+    if clone is None:
+        return None
+    PlacingBackend.soften_symbol(clone)
+    return clone
+
+
 def ramp_decimals(low, high):
     """Décimales des bornes d'une rampe de couleurs dans la légende (bogue 10 du backlog) : deux
     chiffres significatifs sur l'écart des bornes, de 0 à 4 décimales (« 1 326 » pour un MNT de
@@ -1051,6 +1152,24 @@ class LayoutBackend(QgisBackend):
                 clone = rounded_ramp_clone(layer)
                 if clone is not None:
                     drawn[index] = clone
+        # Sortie de polygones opaque d'un projet d'avant, au-dessus des points ou des lignes : un
+        # clone éclairci la dessine sous ces couches, au-dessus de la surface suivante, dans la carte et la
+        # légende (bogue 23) ; la couche du projet n'est jamais touchée. Pas dans un atlas, qui ne
+        # retrouverait pas le clone (voir `round_ramps_for_atlas`).
+        if ramp_clones:
+            entries = [
+                (drawn_kind(d), o.name(), is_plain_fill(d), id(o) in labels) for d, o in zip(drawn, layers)
+            ]
+            order, softened = soft_outputs(entries)
+            for index in softened:
+                clone = soft_clone(drawn[index])
+                if clone is not None:
+                    drawn[index] = clone
+                else:  # pas de clone : la couche reste dessinée telle quelle, à sa place
+                    entries[index] = entries[index][:2] + (False, entries[index][3])
+            order, softened = soft_outputs(entries)
+            if softened:
+                layers, drawn = [layers[i] for i in order], [drawn[i] for i in order]
         carte = QgsLayoutItemMap(layout)
         carte.setCrs(QgsCoordinateReferenceSystem(authid))
         carte.setLayers(drawn)

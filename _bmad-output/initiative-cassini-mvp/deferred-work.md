@@ -1534,3 +1534,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-un-ancien-journal-diverge-au-rejeu-pour-un-avertissement-de-mise-en-page-plan.md`
   summary: Le panneau QGIS ne montre aucun avertissement du rejeu : `_replay_answer` (`qgis-plugin/cassini_qgis/client.py`) ne transmet que `steps` et `identical`, et laisse `warnings` (entrées hors du projet, version de chaîne changée, et depuis le bug 22 les avertissements de mise en page qui diffèrent).
   evidence: relecture `thorough` du bug 22 (intent-alignment) ; préexistant pour les deux premières sortes ; le bug 22 interdisait de toucher l'extension.
+
+## Deferred from: bug 23 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-un-raster-ajoute-et-les-anciens-resultats-opaques-masquent-la-carte-plan.md`
+  summary: Restes de la relecture `thorough` : l'atlas garde l'aplat des anciennes sorties (l'atlas de QGIS ne retrouve pas un clone) ; un fond en tuiles vectorielles, maillage ou nuage de points ne sert pas de repère au raster ajouté, qui passe sous lui ; un premier raster dans un groupe exclusif fait décocher l'un des deux ; les rasters de terrain du noyau (`raster_output.py`) se posent encore en tête ; `is_plain_fill` ignore couleur définie par les données, mode de fusion et effets ; l'échec du clone éclairci est silencieux ; l'exclusion des résultats du plan dans `compose` n'est couverte que par la règle pure.
+  evidence: relecture `thorough` du bug 23 (edge-case-hunter, verification-gap).

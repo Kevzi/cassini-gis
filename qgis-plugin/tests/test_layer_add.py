@@ -28,6 +28,7 @@ class FakeBackend:
         self.added = []
         self.loaded = []
         self.surfaces = []  # couches posées par `add_surface`
+        self.rasters = []  # couches posées par `add_raster`
         self.softened = []
 
     def load_raster(self, path, name):
@@ -71,6 +72,11 @@ class FakeBackend:
 
     def add_surface(self, layer):
         self.surfaces.append(layer)
+        self.added.append(layer)
+        return "layer_%d" % len(self.added)
+
+    def add_raster(self, layer):
+        self.rasters.append(layer)
         self.added.append(layer)
         return "layer_%d" % len(self.added)
 
@@ -430,6 +436,32 @@ class LayerAddTest(unittest.TestCase):
         self.assertEqual(slot(["raster", "point", "line"]), 0)
         self.assertEqual(slot(["raster", "point", "polygon"]), 0)
         self.assertEqual(slot(["polygon", "raster", "point"]), 1)
+
+    def test_raster_slot(self):
+        slot = layer_add.raster_slot
+        # Bogue 23 : points, lignes, polygone, raster -> juste au-dessus du raster existant.
+        self.assertEqual(slot(["point", "line", "polygon", "raster"]), 3)
+        # Aucun raster : en bas ; projet vide : seule couche.
+        self.assertEqual(slot(["point", "polygon"]), 2)
+        self.assertEqual(slot([]), 0)
+        # Un raster décoché compte comme absent (`none`) : en bas.
+        self.assertEqual(slot(["point", "none"]), 2)
+        # Un raster en tête, au-dessus des vecteurs, n'est pas une référence : sous les vecteurs.
+        self.assertEqual(slot(["raster", "point", "raster"]), 2)
+        self.assertEqual(slot(["raster", "point"]), 2)
+        self.assertEqual(slot(["point", "none", "raster", "polygon", "raster"]), 4)
+        self.assertEqual(slot(["raster", "raster"]), 0)
+        self.assertEqual(slot(["line", "other"]), 2)
+
+    def test_a_raster_is_placed_with_the_rasters_and_keeps_its_style(self):
+        # Bogue 23 : un GeoTIFF ne se pose plus en tête ; son rendu n'est pas touché et le
+        # résultat du geste reste celui d'avant.
+        b = FakeBackend(crs="EPSG:2154", polygon=True)
+        result, error = run_params(b, {"raster": "mnt.tif"})
+        self.assertIsNone(error)
+        self.assertEqual(len(b.rasters), 1)
+        self.assertEqual((b.added, b.surfaces, b.softened), (b.rasters, [], []))
+        self.assertEqual(result["layer_id"], "layer_1")
 
     def test_soft_fill_keeps_the_hue_and_lets_the_map_show(self):
         fill, stroke = layer_add.soft_fill((183, 72, 75, 255))

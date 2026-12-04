@@ -12,12 +12,14 @@ temporaire). Le projet, en UTM 31N (EPSG:32631), couvre 60 × 60 km et compte 26
 dans son fichier : une image RVB, un MNT et son ombrage (GeoTIFF), six surfaces catégorisées de
 30 classes, quatre surfaces simples, un réseau dense (routes, chemins, voie ferrée, rivières), des
 points étiquetés, un tableau sans géométrie, un GeoPackage de limites couvrant toute l'emprise
-ouvert par le vrai geste `layer.add`, puis — comme après des plans — une couverture de petits
-sites, trois sorties encore sous leur nom de fichier (« 100-analysis.dissolve »), posées en tête
-avec le symbole plein de QGIS comme dans un projet d'avant le bogue 7 ; enfin le décompte des
+ouvert par le vrai geste `layer.add`, puis — comme après des plans — trois sorties encore sous
+leur nom de fichier (« 100-analysis.dissolve »), posées en tête avec le symbole plein de QGIS comme
+dans un projet d'avant le bogue 7, une sortie 105 déjà éclaircie et une couverture de petits sites ;
+enfin le décompte des
 villages par commune, produit par le vrai geste `analysis.count_points_in_polygon`, et un GeoJSON
 de polygones écrit comme par le noyau, ouvert par le vrai geste `layer.open_vector` ; ces deux-là
-reçoivent le nom lisible que le noyau compose (champ caché `layer_name`, bogue 12).
+reçoivent le nom lisible que le noyau compose (champ caché `layer_name`, bogue 12). Un GeoTIFF de
+secteur est ouvert par le vrai geste `layer.add` après les vecteurs (bogue 23).
 
 Exports par les vrais gestes, chacun relevé juste avant (légende, grilles) et juste après
 (places des éléments) l'écriture du PDF :
@@ -55,6 +57,12 @@ Chaque contrôle porte le numéro du bogue qu'il garde :
   dessine (un objet dans le cadre de la page pour une couche vecteur) ;
 - [bogue 12] le décompte et le GeoJSON posés par les vrais gestes portent le nom que le noyau
   leur donne, que la légende garde ; leur résultat garde le radical du fichier ;
+- [bogue 23] le GeoTIFF ouvert par `layer.add` se range juste au-dessus du premier raster de
+  l'arbre, sous tous les vecteurs ; à l'export « a3-paysage », les trois sorties opaques d'avant
+  (100 à 102) sont dessinées sur la carte de la mise en page par un clone éclairci, rangé juste
+  sous la plus basse couche de points ou de lignes, et le décompte déjà éclairci par la couche
+  elle-même ; dans le projet, après tous les exports, ces couches gardent leur symbole plein et
+  l'arbre son ordre ;
 - [bogue 15] aucune légende (exports sans `focus`, pages d'atlas) n'écrit l'intitulé de bande de
   QGIS (« Band 1 (Gray) ») sous un raster ; l'export « a3-deplie » (occupations masquées le temps
   de l'export) garde une légende dépliée, où le MNT et l'ombrage ont leur rampe.
@@ -186,6 +194,26 @@ def ramp_bounds(layer):
     return None
 
 
+def fill_alpha(layer):
+    """Opacité effective (0-255) du remplissage d'une couche vecteur à symbole unique, None sinon."""
+    if not isinstance(layer, QgsVectorLayer) or not isinstance(layer.renderer(), QgsSingleSymbolRenderer):
+        return None
+    symbol = layer.renderer().symbol()
+    fill = symbol.symbolLayer(0) if symbol is not None and symbol.symbolLayerCount() else None
+    if fill is None or not hasattr(fill, "fillColor"):
+        return None
+    return fill.fillColor().alpha() * symbol.opacity() * layer.opacity()
+
+
+def page_entry(layer):
+    """Couche de la carte d'une mise en page : (id, nom, genre, opacité du remplissage)."""
+    kind = "raster" if isinstance(layer, QgsRasterLayer) else (
+        {Qgis.GeometryType.Point: "point", Qgis.GeometryType.Line: "line",
+         Qgis.GeometryType.Polygon: "polygon"}.get(layer.geometryType(), "none")
+        if isinstance(layer, QgsVectorLayer) else "other")
+    return (layer.id(), layer.name(), kind, fill_alpha(layer))
+
+
 def _legend_rows(legend):
     model = legend.model()
     rows = []
@@ -279,6 +307,7 @@ def _spy_export(self, *args, **kwargs):
     for item in layout.items():
         if isinstance(item, QgsLayoutItemMap):
             if item.hasBackground():  # la carte des couches ; celle du carroyage n'a pas de fond
+                row["map_layers"] = [page_entry(layer) for layer in item.layers()]
                 e = item.extent()
                 row["map"] = _rect(item)
                 row["extent"] = (e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum())
@@ -487,16 +516,104 @@ def build():
     added = len(calls) == 1 and calls[0][1] is None
     check(3, "le geste layer.add ouvre les limites", added, calls)
     limits = project.mapLayer(calls[0][0]["layer_id"]) if added else None
-    # Puis, comme après des plans : une couverture de sites et trois sorties sous leur nom de fichier.
-    rows = [(box(X0 + x, Y0 + y, w, h), [nom]) for nom, x, y, w, h in SITES]
-    sites = open_vector(write_vector("sites", "Polygon", rows, [("nom", "string")]), "sites")
-    simple(sites, {"color": "255,220,0,120", "outline_color": "200,120,0,255", "outline_width": "0.6"})
+    # Puis, comme après des plans : trois sorties sous leur nom de fichier, une quatrième déjà
+    # éclaircie (bogue 23 : ni clonée ni déplacée), et une couverture de sites.
     for step, name, wkt in ((100, "100-analysis.dissolve", box(X0 + 36000, Y0 + 8000, 6000, 4000)),
                             (101, "101-analysis.buffer", box(X0 + 6000, Y0 + 47000, 3000, 3000)),
                             (102, "102-terrain.viewshed-visible", box(X0 + 44000, Y0 + 44000, 5000, 7000))):
         open_vector(write_vector(name, "Polygon", [(wkt, [])]), name)  # en tête, opaques : projet d'avant
+    light = open_vector(write_vector(LIGHT_OUTPUT, "Polygon", [(box(X0 + 24000, Y0 + 50000, 4000, 3000), [])]),
+                        LIGHT_OUTPUT)
+    simple(light, {"color": "150,60,160,110", "outline_color": "110,30,120,255"})
+    rows = [(box(X0 + x, Y0 + y, w, h), [nom]) for nom, x, y, w, h in SITES]
+    sites = open_vector(write_vector("sites", "Polygon", rows, [("nom", "string")]), "sites")
+    simple(sites, {"color": "255,220,0,120", "outline_color": "200,120,0,255", "outline_width": "0.6"})
     state["sites"] = sites
+    add_sector_raster()
     return limits
+
+
+def add_sector_raster():
+    """Bogue 23 : un GeoTIFF de secteur (20 × 20 km, au sud-ouest) ouvert par le vrai geste
+    `layer.add` après tous les vecteurs se range juste au-dessus du premier raster de l'arbre."""
+    path = os.path.join(data_dir, "secteur-pente.tif")
+    ds = gdal.GetDriverByName("GTiff").Create(path, 200, 200, 1, gdal.GDT_Float32)
+    ds.SetGeoTransform((X0 + 2000, 100, 0, Y0 + 22000, 0, -100))
+    srs = osr.SpatialReference()
+    srs.ImportFromEPSG(EPSG)
+    ds.SetProjection(srs.ExportToWkt())
+    values = array.array("f", [abs(math.sin(c / 11.0) * math.cos(r / 17.0)) * 30 for r in range(200) for c in range(200)])
+    ds.GetRasterBand(1).WriteRaster(0, 0, 200, 200, values.tobytes())
+    ds = None
+    first_raster = next(n.layer().name() for n in project.layerTreeRoot().findLayers()
+                        if isinstance(n.layer(), QgsRasterLayer) and n.isVisible())
+    calls = []
+    gesture = layer_add.LayerAddGesture(schedule=lambda fn: fn())
+    gesture.start({"raster": path}, lambda result=None, error=None: calls.append((result, error)))
+    added = len(calls) == 1 and calls[0][1] is None
+    check(23, "le geste layer.add ouvre le GeoTIFF de secteur", added, calls)
+    if not added:
+        return
+    nodes = project.layerTreeRoot().findLayers()
+    ids = [n.layerId() for n in nodes]
+    index = ids.index(calls[0][0]["layer_id"])
+    below = nodes[index + 1].layer().name() if index + 1 < len(nodes) else None
+    vectors_below = [n.layer().name() for n in nodes[index + 1:] if isinstance(n.layer(), QgsVectorLayer)]
+    check(23, "le GeoTIFF ajouté est juste au-dessus du premier raster (« %s »), sous les vecteurs" % first_raster,
+          below == first_raster and not vectors_below and index > 0, (below, vectors_below, index))
+    print("       GeoTIFF au rang %d sur %d, au-dessus de « %s »" % (index, len(nodes), below))
+
+
+LIGHT_OUTPUT = "105-analysis.buffer"  # sortie déjà éclaircie, au-dessus des points
+OPAQUE_OUTPUTS = ("100-analysis.dissolve", "101-analysis.buffer", "102-terrain.viewshed-visible")
+
+
+def project_state():
+    """Ordre de l'arbre et opacité du remplissage des sorties, dans le projet."""
+    return ([n.layerId() for n in project.layerTreeRoot().findLayers()],
+            {name: fill_alpha(project.mapLayersByName(name)[0]) for name in OPAQUE_OUTPUTS})
+
+
+def check_soft_outputs(label, row):
+    """Bogue 23 : sur la carte de la mise en page, les sorties opaques d'avant sont des clones
+    éclaircis (alpha de `soft_fill`) juste sous la plus basse couche de points ou de lignes ; le
+    décompte et la sortie 105, déjà éclaircis, sont les couches du projet, à leur place."""
+    page = row.get("map_layers") or []
+    lowest = max((i for i, entry in enumerate(page) if entry[2] in ("point", "line")), default=-1)
+    faults, places = [], []
+    for name in OPAQUE_OUTPUTS:
+        found = [(i, entry) for i, entry in enumerate(page) if entry[1] == name]
+        if not found:
+            faults.append("absente : %s" % name)
+            continue
+        i, (lid, _name, _kind, alpha) = found[0]
+        places.append(i)
+        original = project.mapLayersByName(name)[0]
+        if lid == original.id() or alpha != layer_add.SOFT_FILL_ALPHA:
+            faults.append((name, i, lid == original.id(), alpha))
+    # Les trois, dans leur ordre, juste sous la plus basse couche de points ou de lignes (la
+    # surface suivante, le GeoJSON 104, n'est pas une sortie à déplacer).
+    if sorted(places) != list(range(lowest + 1, lowest + 1 + len(OPAQUE_OUTPUTS))):
+        faults.append(("places", places, lowest))
+    # La sortie déjà éclaircie n'est ni clonée ni déplacée : `is_plain_fill` l'écarte.
+    light = project.mapLayersByName(LIGHT_OUTPUT)[0]
+    tree = [n.layerId() for n in project.layerTreeRoot().findLayers() if n.isVisible()]
+    ids = [entry[0] for entry in page]
+    if light.id() not in ids or ids.index(light.id()) != tree.index(light.id()) or ids.index(light.id()) > lowest:
+        faults.append(("105 clonée ou déplacée", light.id() in ids))
+    count = state.get("count")
+    if count is not None and count.id() not in [entry[0] for entry in page]:
+        faults.append("décompte cloné")
+    check(23, "%s : sorties opaques d'avant éclaircies sous les points et les lignes, sur la page" % label,
+          not faults, faults)
+    print("       carte (haut → bas) : %s" % [(e[1], e[3]) for e in page][:16])
+
+
+def check_project_untouched():
+    order, alphas = project_state()
+    check(23, "le projet garde l'ordre de son arbre et ses sorties pleines après les exports %s" % alphas,
+          order == state["tree"][0] and alphas == state["tree"][1]
+          and all(a == 255 for a in alphas.values()), (alphas, order == state["tree"][0]))
 
 
 # -- contrôles ---------------------------------------------------------------------------------
@@ -865,6 +982,8 @@ def run(index):
                     check_unfolded(label, row)
                 if kind in ("legend", "portrait"):
                     check_legend(label, row.get("legend_rows"))
+                if kind == "legend":
+                    check_soft_outputs(label, row)
                 if kind == "portrait":
                     check_portrait(row)
                 elif kind == "dense":
@@ -959,6 +1078,7 @@ def loaded():
     # Réglages de la rampe du MNT du projet, avant tout montage d'atlas (bogue 10).
     state["dem_places"] = project.mapLayersByName("mnt-25m")[0].renderer().legendSettings().numericFormat(
     ).numberDecimalPlaces()
+    state["tree"] = project_state()
     state["spatial"] = sorted(layer.id() for layer in layers
                               if not (isinstance(layer, QgsVectorLayer) and not layer.isSpatial()))
     run(0)
@@ -985,6 +1105,8 @@ for pdf in pdfs:
     except Exception as exc:  # rendu PNG indisponible : le PDF reste à regarder
         print("PNG non rendue pour %s : %s" % (pdf, exc))
 
+if "tree" in state:
+    check_project_untouched()
 # Une sonde coupée par le délai ne conclut pas : chaque export doit avoir répondu.
 check(0, "tous les exports ont répondu (%d PDF)" % len(pdfs),
       len(pdfs) == len(CASES) + 1 and state.get("atlas_done"))
