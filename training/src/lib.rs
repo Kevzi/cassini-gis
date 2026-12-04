@@ -17,6 +17,7 @@ pub mod rng;
 use std::collections::{BTreeMap, HashSet};
 
 use cassini_core::plan::Plan;
+use cassini_core::raster_path::RASTER_EXTENSIONS;
 use cassini_core::registry::Registry;
 use serde_json::json;
 
@@ -110,7 +111,8 @@ pub fn validate(registry: &Registry, example: &Example) -> Result<(), String> {
                 .filter_map(|f| f["path"].as_str())
                 .collect();
             // Un raster d'un autre format, non ouvert, que `data.convert_raster` cite par son
-            // chemin (epic 10, entrée 30).
+            // chemin (epic 10, entrée 30), ou un GeoTIFF listé que `layer.add` ouvre par
+            // `raster` (bogue 19) ; un autre format passe d'abord par `data.convert_raster`.
             let raster_files: HashSet<&str> = example.inventory["unloaded_files"]
                 .as_array()
                 .into_iter()
@@ -136,6 +138,9 @@ pub fn validate(registry: &Registry, example: &Example) -> Result<(), String> {
                                 || r.starts_with("step:")
                                 || (call.command == "data.convert_raster"
                                     && raster_files.contains(r))
+                                || (call.command == "layer.add"
+                                    && raster_files.contains(r)
+                                    && RASTER_EXTENSIONS.iter().any(|ext| r.ends_with(ext)))
                         });
                         if !known {
                             return Err(format!(
@@ -848,6 +853,41 @@ mod tests {
             Ok(())
         );
         let err = validate(&registry, &threshold(json!("donnees/pente.tif"))).unwrap_err();
+        assert!(err.contains("raster absent"), "{err}");
+    }
+
+    #[test]
+    fn a_listed_geotiff_may_be_opened_by_layer_add_and_only_by_it() {
+        // Bogue 19 : `layer.add` ouvre par `raster` un GeoTIFF listé non ouvert, comme
+        // `data.convert_raster` le cite ; un chemin inventé, un vecteur listé ou une autre commande
+        // sur le fichier listé restent écartés.
+        let registry = Registry::standard();
+        let inventory = json!({"layers": [], "unloaded_files": [
+            {"path": "donnees/mnt_nord.tif", "kind": "raster"},
+            {"path": "donnees/x.gpkg", "kind": "vector"},
+            {"path": "donnees/x.asc", "kind": "raster"}
+        ]});
+        let plan = |calls: Value| Example {
+            family: "essai",
+            inventory: inventory.clone(),
+            request: "Ouvre le MNT du nord.".into(),
+            expected: json!({"kind": "calls", "calls": calls}),
+            retry: None,
+            listed: None,
+            focus: Vec::new(),
+        };
+        let add =
+            |raster: &str| plan(json!([{"command": "layer.add", "params": {"raster": raster}}]));
+        assert_eq!(validate(&registry, &add("donnees/mnt_nord.tif")), Ok(()));
+        // Un raster listé d'un autre format (`.asc`) passe par `data.convert_raster`, jamais
+        // directement par `layer.add`.
+        for bad in ["autre.tif", "donnees/x.gpkg", "donnees/x.asc"] {
+            let err = validate(&registry, &add(bad)).unwrap_err();
+            assert!(err.contains("raster absent"), "{bad} : {err}");
+        }
+        let slope = plan(json!([{"command": "terrain.slope",
+            "params": {"dem": "donnees/mnt_nord.tif", "unit": "degrees"}}]));
+        let err = validate(&registry, &slope).unwrap_err();
         assert!(err.contains("raster absent"), "{err}");
     }
 

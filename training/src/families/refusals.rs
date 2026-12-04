@@ -388,8 +388,6 @@ pub(super) const NO_GEOCODING: &str =
     "Aucune commande du catalogue ne place une adresse isolée ; le géocodage ne traite qu'un fichier CSV d'adresses.";
 pub(super) const NO_IMAGE_EXPORT: &str =
     "Aucune commande du catalogue n'exporte la carte en image, ni en PNG ni en JPEG.";
-pub(super) const NO_TRAVEL_TIME: &str =
-    "Aucune commande du catalogue ne calcule la durée d'un trajet entre deux points.";
 pub(super) const NO_FLOOD: &str = "Aucune commande du catalogue ne simule l'extension d'une crue.";
 pub(super) const NO_FLOW: &str =
     "Aucune commande du catalogue ne calcule l'accumulation des écoulements.";
@@ -408,7 +406,7 @@ pub(super) const NO_PROPORTIONAL: &str =
     "Aucune commande du catalogue ne représente une couche par des symboles proportionnels.";
 
 /// Ce que le registre ne fait pas (leçon de la remesure : les refus neufs des barres élargies) :
-/// géocodage, export en image, durée de trajet,
+/// géocodage, export en image,
 /// crue, écoulements, bassin versant, déblai et remblai, lissage, rugosité, couleurs par catégories,
 /// étiquettes, opacité, symboles proportionnels. Un refus affirmatif, aucun appel, jamais une
 /// commande voisine en substitut. Les étiquettes ne se refusent que sur une couche seule : « le
@@ -423,10 +421,13 @@ pub(super) fn refus_fonction_absente(rng: &mut Rng) -> Option<Example> {
     }
     let mut b = Builder::new();
     // La branche 0 (courbes de niveau) a disparu avec `raster.contour` (ticket 26), et la branche 2
-    // (plus court chemin) avec `network.shortest_path` (ticket 13) : les autres gardent leur numéro.
-    // Le tirage garde ses 14 issues (le flux du générateur ne bouge pas) : la 2 retombe sur la 1.
+    // (plus court chemin) avec `network.shortest_path` (ticket 13), la branche 4 (durée d'un trajet)
+    // aussi, que `network.shortest_path` rend (bogue 19) : les autres gardent leur numéro. Le
+    // tirage garde ses 14 issues (le flux du générateur ne bouge pas) : la 2 retombe sur la 1, la 4
+    // sur la 3, qui ne demande pas de MNT non plus.
     let branch = match 1 + rng.below(14) {
         2 => 1,
+        4 => 3,
         n => n,
     };
     // Les fonctions du terrain ont un MNT dans l'inventaire : le refus n'est pas celui d'un MNT
@@ -487,42 +488,6 @@ pub(super) fn refus_fonction_absente(rng: &mut Rng) -> Option<Example> {
                 ),
             };
             (body, false, NO_IMAGE_EXPORT)
-        }
-        4 => {
-            network(rng, &mut b);
-            let a = lambert_origin(rng);
-            let c = lambert_origin(rng);
-            if a.point == c.point {
-                return None;
-            }
-            let (pa, pc) = (&a.place, &c.place);
-            let (body, q) = match rng.below(4) {
-                0 => (
-                    format!(
-                        "Combien de temps dure le trajet routier {} {}",
-                        de_np(pa),
-                        a_np(pc)
-                    ),
-                    true,
-                ),
-                1 => (
-                    format!("Calcule la durée de parcours par la route entre {pa} et {pc}"),
-                    false,
-                ),
-                2 => (
-                    format!(
-                        "Donne le temps nécessaire pour rouler {} jusqu'{}",
-                        de_np(pa),
-                        a_np(pc)
-                    ),
-                    false,
-                ),
-                _ => (
-                    format!("En combien de minutes relie-t-on {pa} et {pc} par le réseau routier"),
-                    true,
-                ),
-            };
-            (body, q, NO_TRAVEL_TIME)
         }
         5 => {
             let (body, q) = match rng.below(4) {
@@ -703,14 +668,14 @@ pub(super) fn refus_fonction_absente(rng: &mut Rng) -> Option<Example> {
 /// Les « presque refus » de `refus_fonction_absente` : une demande voisine d'une fonction absente,
 /// qui est un plan d'une commande du registre. Des classes ou des tranches d'altitude
 /// (`raster.reclassify` sur le MNT, voisines des courbes de niveau), la zone atteinte en N minutes
-/// depuis un point écrit (`analysis.isochrone`, voisine de la durée d'un trajet), la pente ou
+/// depuis un point écrit (`analysis.isochrone`, une zone atteinte et non un trajet), la pente ou
 /// l'exposition (`terrain.slope`, `terrain.aspect`, voisines des écoulements et de la rugosité), les
 /// couleurs topographiques ou un dégradé selon un champ numérique (`map.topographic_style`,
 /// `map.graduated_style`, voisins des catégories et des symboles proportionnels).
 ///
 /// Séance 2 de 5.54 (refus devenus réflexes) : le chemin de moindre coût entre deux points écrits
-/// (`terrain.least_cost_path`, voisin du plus court chemin sur les routes et de la durée d'un
-/// trajet), un dégradé selon un champ numérique dit par d'autres verbes, le nombre de classes seul
+/// (`terrain.least_cost_path`, sur le relief et non sur les routes : le plus court chemin et la
+/// durée d'un trajet sont des plans de `network.shortest_path`), un dégradé selon un champ numérique dit par d'autres verbes, le nombre de classes seul
 /// une fois sur deux (`class_count`, voisin des symboles proportionnels et des catégories), le
 /// décompte par zone avec le nom de chaque zone (`analysis.count_points_in_polygon` et `label_field`,
 /// voisin des étiquettes), et les questions sur le poste (`model.list`, `system.about`).
