@@ -65,21 +65,21 @@ pub fn learned(inventory: &Value) -> Value {
 /// demande. Rend aussi le nombre de couches de l'utilisateur en tête de la liste coupée (ancrage
 /// du cache) et la table des identifiants. Avec `CASSINI_TEST_FULL_IDS` non vide : l'inventaire tel
 /// quel, comme `shown_inventory`.
+///
+/// Depuis le bug 18, la vue est celle de `plan.propose` (`fresh_view`) : les fichiers que
+/// l'inventaire déclare dans `unloaded_files` passent par le même filtre (fichiers déjà ouverts),
+/// le même ordre (mots de la demande) et la même borne (`MAX_UNLOADED_FILES`) que les fichiers du
+/// dossier d'un projet. Exception : avec `CASSINI_TEST_FULL_IDS` non vide, l'inventaire est rendu
+/// tel quel, sans ce choix des fichiers ni la vue de `plan.propose`.
 #[allow(dead_code)]
 pub fn shown_view(inventory: &Value, request: &str) -> (Value, Option<usize>, ShortIds) {
-    use cassini_core::agent_inventory::{sorted_view_learned, LastPlan, ViewLimits};
+    use cassini_core::agent_inventory::{declared_data_files, fresh_view};
     if std::env::var_os("CASSINI_TEST_FULL_IDS").is_some_and(|v| !v.is_empty()) {
         return (learned(inventory), None, ShortIds::default());
     }
-    let (view, ids) = sorted_view_learned(
-        learned(inventory),
-        &[],
-        &std::collections::HashSet::new(),
-        &LastPlan::default(),
-        request,
-        &[],
-        &ViewLimits::default(),
-    );
+    let learned = learned(inventory);
+    let data = declared_data_files(&learned);
+    let (view, ids) = fresh_view(learned, &data, request);
     (view.inventory, Some(view.user_layers), ids)
 }
 
@@ -101,6 +101,22 @@ pub fn restored(composed: Result<Plan, AgentError>, ids: &ShortIds) -> Result<Pl
         }
         plan
     })
+}
+
+/// Le plan composé passé au garde-fou des fichiers sur la vue `view` montrée au modèle pour
+/// `request` (`guard_files`, bug 18), puis retraduit par `ids` : l'ordre de `plan.propose`, qui
+/// garde le plan final avant de retraduire ses identifiants. Les mesures notent ce plan gardé.
+#[allow(dead_code)]
+pub fn guarded_restored(
+    composed: Result<Plan, AgentError>,
+    view: &Value,
+    request: &str,
+    ids: &ShortIds,
+) -> Result<Plan, AgentError> {
+    restored(
+        composed.map(|plan| cassini_core::file_guard::guard_files(plan, view, request)),
+        ids,
+    )
 }
 
 /// Le plan composé, complété par les conversions de points comme le fait `plan.propose` avant de

@@ -19,8 +19,8 @@ use serde_json::{json, Value};
 
 use super::{invalid_params, is_available, Channel, RpcError, State};
 use crate::agent_inventory::{
-    agent_inventory, data_files, sorted_view_learned, with_unloaded_files, DataFile, LastPlan,
-    ModelInventory, ShortIds, ViewLimits, WorkFile,
+    agent_inventory, data_files, project_view, DataFile, LastPlan, ModelInventory, ShortIds,
+    WorkFile,
 };
 use crate::dem::epsg_of;
 use crate::error::ErrorReport;
@@ -432,14 +432,14 @@ impl Snapshot {
     /// ouverts montrés (`unloaded_files`) sont choisis pour `request` avant la vue, et comptent
     /// donc dans ses budgets.
     fn view(&self, request: &str, wanted: &[String]) -> (ModelInventory, ShortIds) {
-        sorted_view_learned(
-            with_unloaded_files(self.learned.clone(), &self.data, request),
+        project_view(
+            self.learned.clone(),
+            &self.data,
             &self.files,
             &self.intermediates,
             &self.last,
             request,
             wanted,
-            &ViewLimits::default(),
         )
     }
 }
@@ -663,5 +663,67 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn without_journal_the_view_of_the_channel_is_the_fresh_view() {
+        // Bug 18 : sans fichier de travail, sans intermédiaire, sans dernier plan, la vue du canal
+        // est celle de `cassini plan` et du banc (`fresh_view`), et le garde-fou y rend le même
+        // plan.
+        let raw = json!({"project_name": "p", "project_crs": "EPSG:2154", "layers": [
+            {"layer_id": "communes_0b8f3a2c_1111_2222_3333_444455556666", "name": "communes",
+             "source": "communes.gpkg", "crs": "EPSG:2154", "kind": "vector",
+             "geometry": "MultiPolygon", "feature_count": 3, "fields": []}
+        ]});
+        let file = |path: &str, kind: &'static str| DataFile {
+            path: path.to_string(),
+            kind,
+        };
+        let data = vec![
+            file("communes.gpkg", "vector"),
+            file("a/autre.gpkg", "vector"),
+            file("b/bis.gpkg", "vector"),
+            file("c/cours.gpkg", "vector"),
+            file("d/dem.tif", "raster"),
+            file("e/eaux.gpkg", "vector"),
+            file("limites/cantons.geojson", "vector"),
+        ];
+        let snapshot = Snapshot {
+            learned: agent_inventory(&raw),
+            files: Vec::new(),
+            data: data.clone(),
+            intermediates: std::collections::HashSet::new(),
+            last: LastPlan::default(),
+        };
+        let request = "Ouvre les limites des cantons";
+        let channel = snapshot.view(request, &[]);
+        let fresh = crate::agent_inventory::fresh_view(agent_inventory(&raw), &data, request);
+        assert_eq!(channel, fresh);
+        assert_eq!(
+            channel.0.inventory["unloaded_files"][0]["path"],
+            "limites/cantons.geojson"
+        );
+        let add = |path: &str| -> Plan {
+            serde_json::from_value(json!({"kind": "calls", "calls": [
+                {"command": "layer.add", "params": {"path": path}}]}))
+            .unwrap()
+        };
+        for path in ["limites/cantons.geojson", "inconnu.gpkg", "e/eaux.gpkg"] {
+            let a = guard_files(add(path), &channel.0.inventory, request);
+            let b = guard_files(add(path), &fresh.0.inventory, request);
+            assert_eq!(a, b, "{path}");
+        }
+        // Le fichier montré passe, l'inventé devient une question du garde-fou.
+        assert_eq!(
+            guard_files(add("limites/cantons.geojson"), &fresh.0.inventory, request),
+            add("limites/cantons.geojson")
+        );
+        assert!(matches!(
+            guard_files(add("inconnu.gpkg"), &fresh.0.inventory, request),
+            Plan::Question {
+                source: crate::plan::QuestionSource::Guard,
+                ..
+            }
+        ));
     }
 }

@@ -378,14 +378,11 @@ fn couverture_reelle_measures_what_the_local_agent_does_with_each_sentence() {
     let mut answers = Vec::new();
     for p in &all {
         let (id, text) = (p["id"].as_str().unwrap(), p["phrase"].as_str().unwrap());
-        let got = common::restored(
-            compose_plan_with(
-                style,
-                &registry,
-                &common::view(&inventory, text),
-                text,
-                &mut generator,
-            ),
+        let shown = common::view(&inventory, text);
+        let got = common::guarded_restored(
+            compose_plan_with(style, &registry, &shown, text, &mut generator),
+            &shown,
+            text,
             &ids,
         );
         let got = common::completed(&registry, got, &inventory);

@@ -253,16 +253,13 @@ fn plan_reel_at_least_80_percent_of_the_plans_match() {
             phrase["phrase"].as_str().unwrap(),
         );
         total += 1;
+        let shown = common::view(&full, text);
         let got = common::completed(
             &registry,
-            common::restored(
-                compose_plan_with(
-                    style,
-                    &registry,
-                    &common::view(&full, text),
-                    text,
-                    &mut generator,
-                ),
+            common::guarded_restored(
+                compose_plan_with(style, &registry, &shown, text, &mut generator),
+                &shown,
+                text,
                 &ids,
             ),
             &full,

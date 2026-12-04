@@ -196,16 +196,13 @@ fn style_reel_answers_match_at_the_installed_level_on_the_whole_bar() {
             phrase["id"].as_str().unwrap(),
             phrase["phrase"].as_str().unwrap(),
         );
+        let shown = common::view(&full, text);
         let got = common::completed(
             &registry,
-            common::restored(
-                compose_plan_with(
-                    style,
-                    &registry,
-                    &common::view(&full, text),
-                    text,
-                    &mut generator,
-                ),
+            common::guarded_restored(
+                compose_plan_with(style, &registry, &shown, text, &mut generator),
+                &shown,
+                text,
                 &ids,
             ),
             &full,
