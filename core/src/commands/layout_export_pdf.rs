@@ -307,7 +307,9 @@ pub struct LayoutExportPdfOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub center: Option<Point>,
     /// Avertissements de la mise en page (entrée 7.9 : un résultat qui n'a pas pu être mis en
-    /// évidence) ; absent quand il n'y en a pas.
+    /// évidence ; bogue 2 : carroyage ou étiquettes trop serrés, qui dépendent aussi de la taille
+    /// de la carte, changée en portrait au bogue 5) ; absent quand il n'y en a pas. Jamais comparé
+    /// au rejeu : un écart avec la ligne du journal va dans le bilan du rejeu (bogue 22).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
 }

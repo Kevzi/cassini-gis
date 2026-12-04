@@ -1474,6 +1474,7 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-le-carroyage-du-pdf-est-illisible-quand-son-pas-est-trop-fin-plan.md`
   summary: Un journal écrit avant le correctif du carroyage serré (export dont la grille a moins d'environ 5 mm d'écart sur la page, ou des étiquettes trop serrées) diverge au rejeu (`replay.diverged`), car le geste rend désormais un avertissement dans `warnings` ; la doc du champ `warnings` de `LayoutExportPdfOutput` ne cite encore que l'entrée 7.9.
   evidence: (high, non corrigé) Ajouter `warnings` à `LATE_FIELDS` ne convient pas : le champ est omis quand il est vide, donc « absent » veut d'ordinaire dire « aucun avertissement » ; un avertissement nouveau au rejeu passerait inaperçu, et une ligne qui portait déjà un avertissement 7.9 divergerait quand même. À trancher par le propriétaire : accepter la divergence des journaux d'avant (produit non publié), ou une règle de rejeu propre aux avertissements (par exemple ne pas comparer `warnings`), relue en `thorough`.
+  resolution: Réglé en partie par le bug 22 (2026-12-04) : le rejeu ne compare plus le champ `warnings` de premier niveau, et un écart d'avertissements va dans le bilan du rejeu (« Étape k : … »). Limite qui reste : une ligne de plus de 200 octets est gardée en résumé, ce qui est fréquent pour un export, et une ligne résumée qui portait déjà des avertissements diverge encore quand ils changent ou disparaissent ; seule une ligne résumée sans avertissement se rejoue quand un avertissement apparaît. Doc du champ mise à jour. Plan : `_bmad-output/backlog/bug-un-ancien-journal-diverge-au-rejeu-pour-un-avertissement-de-mise-en-page-plan.md`.
 
 ## Deferred from: bogue 3 du backlog (couche de polygones ajoutée, 2026-12-03)
 
@@ -1486,6 +1487,7 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-en-a4-portrait-la-carte-n-occupe-qu-une-petite-part-de-la-page-plan.md`
   summary: Un journal écrit avant le gabarit portrait, pour un export en `orientation: portrait` avec un carroyage serré, peut diverger au rejeu (`replay.diverged`) : la carte a changé de taille (190 × 190 mm au lieu de 141 × 226 mm en A4), donc `grid_readability` peut garder un autre pas d'étiquettes et `warnings` changer.
   evidence: Les clés du résultat ne changent pas ; seul `warnings` peut différer, comme au bogue 2 (même décision à prendre par le propriétaire). Le paysage n'est pas touché (rendus PNG A4 et A3 identiques à l'octet près à ceux d'avant).
+  resolution: Réglé en partie par le bug 22 (2026-12-04), comme le bogue 2 : `warnings` n'est plus comparé au rejeu, son écart va dans le bilan. Même limite : une ligne résumée (plus de 200 octets, fréquent pour un export) qui portait déjà des avertissements diverge encore quand ils changent ou disparaissent. Plan : `_bmad-output/backlog/bug-un-ancien-journal-diverge-au-rejeu-pour-un-avertissement-de-mise-en-page-plan.md`.
 
 ## Deferred from: bogue 10 du backlog (détails de la légende du PDF, 2026-12-03)
 
@@ -1526,3 +1528,9 @@ Chaque entrée vient d'un plan qui a rétréci son périmètre ou d'un constat d
 - source_plan: `_bmad-output/backlog/bug-une-chaine-qui-multiplie-les-entites-echoue-a-l-ecriture-geopackage-plan.md`
   summary: `QgisBackend.drop_repeated_fid` (retrait d'un `fid` répété entre deux étapes) n'est vérifiée que par la sonde manuelle `qgis-plugin/tests/probe_repeated_fid.py` ; la sonde n'a aucun `fid` NULL dans ses données.
   evidence: relecture `thorough` (verification-gap) ; règle du dépôt pour le code qui demande `qgis.core`. Rejouer la sonde avant publication, et y ajouter un `fid` NULL quand on la retouche.
+
+## Deferred from: bug 22 du backlog (2026-12-04)
+
+- source_plan: `_bmad-output/backlog/bug-un-ancien-journal-diverge-au-rejeu-pour-un-avertissement-de-mise-en-page-plan.md`
+  summary: Le panneau QGIS ne montre aucun avertissement du rejeu : `_replay_answer` (`qgis-plugin/cassini_qgis/client.py`) ne transmet que `steps` et `identical`, et laisse `warnings` (entrées hors du projet, version de chaîne changée, et depuis le bug 22 les avertissements de mise en page qui diffèrent).
+  evidence: relecture `thorough` du bug 22 (intent-alignment) ; préexistant pour les deux premières sortes ; le bug 22 interdisait de toucher l'extension.

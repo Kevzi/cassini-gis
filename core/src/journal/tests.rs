@@ -8570,3 +8570,182 @@ fn an_opening_is_styled_after_the_command_of_its_step_and_a_raster_is_not() {
         assert_eq!(placed, PlacedLayer::default(), "{id}");
     }
 }
+
+// ---- Bogue 22 : les avertissements de mise en page ne se comparent pas au rejeu ----
+
+/// QGIS de test d'un export qui rend `warnings` (omis quand la liste est vide) et un nombre de
+/// pages donnés ; `many_sources` rend un résultat de plus de 200 octets, gardé en résumé.
+struct WarnQgis {
+    warnings: Vec<&'static str>,
+    /// `warnings` posé tel quel, quelle que soit sa forme (liste vide, texte).
+    explicit: Option<Value>,
+    page_count: u64,
+    many_sources: bool,
+}
+
+impl Executor for WarnQgis {
+    fn execute(&self, id: &str, p: Value) -> Result<Value, RegistryError> {
+        assert_eq!(id, "layout.export_pdf", "commande inattendue : {id}");
+        let out = p["out"].as_str().unwrap().to_string();
+        fs::write(&out, "pdf").unwrap();
+        let sources: Vec<String> = if self.many_sources {
+            (1..=12).map(|n| format!("couche_{n:02}.gpkg")).collect()
+        } else {
+            vec!["gares.gpkg".into()]
+        };
+        let mut result = json!({"file": out, "page_count": self.page_count,
+            "layer_count": sources.len(), "sources": sources, "truncated": false});
+        if let Some(raw) = &self.explicit {
+            result["warnings"] = raw.clone();
+        } else if !self.warnings.is_empty() {
+            result["warnings"] = json!(self.warnings);
+        }
+        Ok(result)
+    }
+}
+
+/// Journalise un export rendu par `before`, puis le rejoue avec `after`.
+fn replay_export(before: WarnQgis, after: WarnQgis) -> Result<ReplayReport, ErrorReport> {
+    replay_edited_export(before, after, |_| {})
+}
+
+/// `replay_export`, la ligne du journal retouchée par `edit` avant le rejeu.
+fn replay_edited_export(
+    before: WarnQgis,
+    after: WarnQgis,
+    edit: fn(&mut Value),
+) -> Result<ReplayReport, ErrorReport> {
+    let (dir, project, _) = temp_project();
+    let registry = Registry::standard();
+    let summarized = before.many_sources;
+    let mut s = Session::open(&registry, &project)
+        .unwrap()
+        .with_qgis(before);
+    s.call("layout.export_pdf", json!({"title": "Carte"}))
+        .unwrap();
+    let kept = lines(&s)[0]["result"].clone();
+    assert_eq!(kept.get("$summary").is_some(), summarized, "{kept}");
+    let mut rows = lines(&s);
+    drop(s);
+    rows.iter_mut().for_each(edit);
+    hand_journal(&project, &rows);
+    let outcome = Replay::load(&registry, &project).unwrap().run(
+        &Router::new(&registry).with_qgis(after),
+        &mut HashSet::new(),
+    );
+    let _ = fs::remove_dir_all(dir);
+    outcome
+}
+
+fn warn(warnings: Vec<&'static str>) -> WarnQgis {
+    WarnQgis {
+        warnings,
+        explicit: None,
+        page_count: 1,
+        many_sources: false,
+    }
+}
+
+#[test]
+fn a_new_layout_warning_does_not_stop_the_replay_and_is_reported() {
+    let report = replay_export(warn(vec![]), warn(vec!["carroyage serré"])).unwrap();
+    assert!(report.identical);
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    let said = &report.warnings[0];
+    assert!(said.starts_with("Étape 1 : "), "{said}");
+    assert!(said.contains("journal : aucun"), "{said}");
+    assert!(said.contains("« carroyage serré »"), "{said}");
+}
+
+#[test]
+fn a_vanished_layout_warning_does_not_stop_the_replay_and_is_reported() {
+    let report = replay_export(warn(vec!["A"]), warn(vec![])).unwrap();
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    let said = &report.warnings[0];
+    assert!(said.contains("journal : « A »"), "{said}");
+    assert!(said.contains("rejeu : aucun"), "{said}");
+}
+
+#[test]
+fn different_layout_warnings_are_both_reported() {
+    let report = replay_export(warn(vec!["A"]), warn(vec!["B"])).unwrap();
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    let said = &report.warnings[0];
+    assert!(said.contains("journal : « A »"), "{said}");
+    assert!(said.contains("rejeu : « B »"), "{said}");
+}
+
+#[test]
+fn the_same_layout_warnings_add_nothing_to_the_report() {
+    let report = replay_export(warn(vec!["A"]), warn(vec!["A"])).unwrap();
+    assert!(report.identical);
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+}
+
+#[test]
+fn another_field_still_diverges_whatever_the_warnings() {
+    for (before, after) in [(vec!["A"], vec!["A"]), (vec![], vec!["B"])] {
+        let changed = WarnQgis {
+            page_count: 2,
+            ..warn(after.clone())
+        };
+        let err = replay_export(warn(before.clone()), changed).unwrap_err();
+        assert_eq!(err.code, "replay.diverged", "{before:?} -> {after:?}");
+    }
+}
+
+#[test]
+fn a_summarized_line_without_warnings_replays_with_a_new_one() {
+    let many = |warnings| WarnQgis {
+        many_sources: true,
+        ..warn(warnings)
+    };
+    let report = replay_export(many(vec![]), many(vec!["carroyage serré"])).unwrap();
+    assert!(report.identical);
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    let said = &report.warnings[0];
+    assert!(said.contains("(résumé)"), "{said}");
+    assert!(said.contains("« carroyage serré »"), "{said}");
+    // Limite admise : une ligne résumée qui portait d'autres avertissements ne se retrouve pas.
+    let err = replay_export(many(vec!["A"]), many(vec!["B"])).unwrap_err();
+    assert_eq!(err.code, "replay.diverged");
+}
+
+#[test]
+fn an_empty_kept_list_and_no_replayed_warning_add_nothing_to_the_report() {
+    let empty = WarnQgis {
+        explicit: Some(json!([])),
+        ..warn(vec![])
+    };
+    let report = replay_export(empty, warn(vec![])).unwrap();
+    assert!(report.identical);
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+}
+
+#[test]
+fn warnings_that_are_not_a_list_of_texts_are_compared_as_before() {
+    let text = |t: &str| WarnQgis {
+        explicit: Some(json!(t)),
+        ..warn(vec![])
+    };
+    let err = replay_export(text("A"), text("B")).unwrap_err();
+    assert_eq!(err.code, "replay.diverged");
+}
+
+#[test]
+fn a_summary_without_fingerprint_gets_no_second_chance_without_warnings() {
+    let many = |warnings| WarnQgis {
+        many_sources: true,
+        ..warn(warnings)
+    };
+    // Un résumé d'avant les empreintes ne se compare qu'à la taille : sans `warnings`, le
+    // résultat rejoué la redonnerait, ce qui ne prouve rien.
+    let err = replay_edited_export(many(vec![]), many(vec!["carroyage serré"]), |line| {
+        line["result"]["$summary"]
+            .as_object_mut()
+            .unwrap()
+            .remove("fingerprint");
+    })
+    .unwrap_err();
+    assert_eq!(err.code, "replay.diverged");
+}

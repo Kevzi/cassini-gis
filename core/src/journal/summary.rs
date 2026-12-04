@@ -46,6 +46,90 @@ pub(super) fn same_result(value: &Value, kept: &Value) -> bool {
     removed && same_as_kept(&older, kept)
 }
 
+/// Champ de premier niveau des avertissements d'un résultat (`warnings` de `layout.export_pdf`) :
+/// des remarques de lisibilité, que le geste d'aujourd'hui peut rendre autrement qu'à l'écriture
+/// de la ligne (bogues 2 et 5). Le rejeu ne les compare pas, il en dit l'écart (bogue 22).
+pub(super) const WARNINGS_FIELD: &str = "warnings";
+
+/// Issue de la comparaison d'un résultat rejoué au résultat gardé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sameness {
+    /// Le même résultat, avertissements compris (ou la ligne résumée les comprenait).
+    Same,
+    /// Le même résultat une fois `warnings` ôté : les avertissements, eux, diffèrent.
+    WarningsAside,
+    /// Un autre résultat.
+    Different,
+}
+
+/// `same_result`, puis, s'il échoue, la même comparaison sans `warnings` de premier niveau : ôté
+/// du résultat rejoué, et de la ligne gardée quand elle est en clair (un résumé, pris avec ses
+/// avertissements, ne se retrouve sans eux que s'il n'en portait pas). Seul ce champ est ôté, et
+/// seulement s'il est une liste de textes. Un résumé d'avant les empreintes, comparé à la seule
+/// taille, n'a pas cette seconde chance : une taille égale par hasard ne prouve rien.
+pub(super) fn compare_result(value: &Value, kept: &Value) -> Sameness {
+    if same_result(value, kept) {
+        return Sameness::Same;
+    }
+    let summary = kept_summary(kept);
+    if summary.is_some_and(|s| s.get("fingerprint").is_none()) {
+        return Sameness::Different;
+    }
+    let mut again = value.clone();
+    let Some(removed_again) = strip_warnings(&mut again) else {
+        return Sameness::Different;
+    };
+    let mut older = kept.clone();
+    let removed_kept = if summary.is_none() {
+        let Some(removed) = strip_warnings(&mut older) else {
+            return Sameness::Different;
+        };
+        removed
+    } else {
+        false
+    };
+    if (removed_again || removed_kept) && same_result(&again, &older) {
+        Sameness::WarningsAside
+    } else {
+        Sameness::Different
+    }
+}
+
+/// Ôte `warnings` de premier niveau quand c'est une liste de textes : `Some(true)` s'il a été
+/// ôté, `Some(false)` s'il est absent, `None` s'il a une autre forme (alors comparé comme le reste).
+fn strip_warnings(value: &mut Value) -> Option<bool> {
+    let Some(map) = value.as_object_mut() else {
+        return Some(false);
+    };
+    match map.get(WARNINGS_FIELD) {
+        None => Some(false),
+        Some(Value::Array(items)) if items.iter().all(Value::is_string) => {
+            map.remove(WARNINGS_FIELD);
+            Some(true)
+        }
+        Some(_) => None,
+    }
+}
+
+/// Les avertissements que porte la ligne gardée, en clair ; `None` quand elle est résumée.
+pub(super) fn kept_warnings(kept: &Value) -> Option<Vec<String>> {
+    if kept_summary(kept).is_some() {
+        return None;
+    }
+    Some(warnings_of(kept))
+}
+
+/// Les avertissements de premier niveau d'un résultat ; vide quand il n'en porte pas.
+pub(super) fn warnings_of(value: &Value) -> Vec<String> {
+    value
+        .get(WARNINGS_FIELD)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|w| w.as_str().map(str::to_string))
+        .collect()
+}
+
 /// Clé réservée du journal : un résumé s'écrit `{"$summary": {truncated, bytes, fingerprint}}`.
 /// Aucun résultat de commande ne peut la porter (`$` est exclu des champs Rust), donc un résultat
 /// court qui porte lui-même `truncated: true` n'est jamais pris pour un résumé (AD-27, AD-11).
