@@ -68,18 +68,20 @@ locale**. C'est tout ce que Cassini ajoute.
 
 ## Ce que Cassini sait faire
 
-**32 commandes** sont aujourd'hui offertes à l'IA, toutes testées. Chacune est
+**49 commandes** sont aujourd'hui offertes à l'IA, toutes testées. Chacune est
 décrite une seule fois, dans [le catalogue des commandes](_bmad-output/initiative-cassini-mvp/spec-cassini-mvp/catalogue-des-commandes.md),
 et appelée à l'identique depuis le panneau, la ligne de commande et une IA externe.
 
 | Domaine | Ce qu'on peut demander | Calculé par |
 |---|---|---|
 | **Données et projet** | ouvrir un GeoPackage, un Shapefile, un GeoJSON, un CSV ou un GeoParquet ; décrire le projet et ses couches ; reprojeter ou convertir une couche ; retirer une couche du projet | QGIS |
-| **Analyses** | zone tampon (en mètres, même sur une couche en degrés), intersection, sélection par attribut, comptage de points par zone, isochrones à pied ou en voiture | QGIS |
+| **Analyses** | zone tampon (en mètres, même sur une couche en degrés), intersection, différence, surface, sélection par attribut, comptage de points par zone, plus proche voisin, matrice de distances, jointure d'un tableau, fusion par champ, statistiques par catégorie, longueur de lignes par zone | QGIS |
+| **Réseaux** | préparation d'un réseau brut, isochrones à pied ou en voiture, plus court chemin | QGIS |
 | **Terrain** | pente, exposition, ombrage, ligne de vue, champ de vision simple ou cumulé, points hauts, coût de déplacement et chemin de moindre coût | noyau Cassini |
-| **Rasters** | reclassement, superposition pondérée de plusieurs critères | noyau Cassini |
+| **Rasters** | reclassement, superposition pondérée, statistiques par zone, courbes de niveau, vectorisation, alignement de deux grilles | noyau Cassini |
+| **Adresses** | placement d'un fichier d'adresses sur la carte, d'après la Base Adresse Nationale que vous apportez | noyau Cassini |
 | **Coordonnées** | conversion WGS84 ↔ UTM ↔ MGRS, distance et azimut, point par azimut et distance, recoupement de deux visées, reprojection d'un point | noyau Cassini · QGIS |
-| **Carte** | couleurs officielles de l'IGN et du CNIG en un mot, dégradé selon un champ, export PDF avec titre, légende, échelle, nord, sources, format et carroyage | noyau Cassini · QGIS |
+| **Carte** | couleurs officielles de l'IGN et du CNIG en un mot, dégradé selon un champ, export PDF avec titre, légende, échelle, nord, sources, format et carroyage, atlas PDF d'une page par entité | noyau Cassini · QGIS |
 
 ### 🎨 Une carte aux couleurs de l'IGN, en une phrase
 
@@ -153,8 +155,8 @@ Une couche que Cassini ne reconnaît pas garde son style : il ne devine pas.
 | `map.graduated_style` | dégradé de couleurs selon un champ numérique (intervalles égaux, quantiles, Jenks) |
 | `system.about`, `model.list` | version du noyau, modèles présents sur le poste |
 
-Quatre commandes de plus (`layer.open_raster`, `layer.open_vector`, `layer.set_style`,
-`layer.arrange`) ne sont **dictées que par le noyau**, après l'étape qui les rend
+Cinq commandes de plus (`layer.open_raster`, `layer.open_vector`, `layer.set_style`,
+`layer.arrange`, `raster.reproject_work`) ne sont **dictées que par le noyau**, après l'étape qui les rend
 nécessaires : elles ne sont offertes ni à l'IA locale ni à une IA externe (AD-30).
 
 </details>
@@ -165,6 +167,12 @@ de Whitebox, de GDAL ni de QGIS : chaque calcul est écrit d'après sa publicati
 spécification de la NGA pour MGRS). Comparé à QGIS et à GRASS sur un vrai MNT, il
 donne les mêmes résultats, **2,9 à 124 fois plus vite** —
 [le détail](docs/comparaison-terrain-qgis.md).
+
+**Le PDF se lit.** Depuis la version 0.1.7, chaque PDF de recette est rendu sous le vrai
+QGIS, sur un projet chargé, converti en image et regardé : la légende garde un symbole par
+couche et perd les intitulés techniques, les sources tiennent dans leur cadre, le carroyage
+reste lisible, la carte occupe l'essentiel de la page en portrait, chaque page d'atlas
+situe son entité, et les couches créées portent un nom lisible et un style.
 
 **Le PDF montre la réponse.** Quand un export termine un plan, la carte est cadrée sur
 le résultat, qui est dessiné en magenta (en violet foncé pour des lignes) et nommé en
@@ -228,19 +236,38 @@ flowchart LR
 | ✅ | **4.** Extension QGIS et canal local | fait |
 | ✅ | **5.** Agent IA local et serveur MCP | fait |
 | ✅ | **6.** Analyse de terrain dans le noyau | fait, comparée à QGIS et GRASS |
-| 🔨 | **6 bis.** Géométrie, terrain étendu, catalogue figé | presque fait : reste la démonstration de bout en bout dans QGIS |
-| 🔨 | **7.** Démo filmée sur Annecy, puis publication : dépôt d'extensions QGIS, installeurs, vidéo | en cours : la phrase de démo va jusqu'au PDF dans QGIS ; restent la vidéo et la publication |
+| ✅ | **6 bis.** Géométrie, terrain étendu, catalogue figé | fait, démonstration de bout en bout jouée dans QGIS |
+| ✅ | **7.** Démo filmée sur Annecy, puis publication | fait : vidéo, page d'accueil, extension au dépôt d'extensions de QGIS, quatre installeurs, modèle sur Hugging Face |
 
-**Ensuite** : un catalogue étendu est déjà décrit — plus proche voisin, plus court
-chemin sur un réseau, atlas PDF, vectorisation, statistiques
-zonales sur un MNT, géocodage sur la Base Adresse Nationale — et des identifiants
-sont réservés pour l'hydrologie et la couverture radio.
+**Versions publiées** : de la 0.1.0 (13 novembre 2026) à la **0.1.7 (4 décembre 2026)**,
+qui rend les PDF lisibles sur un projet chargé, nomme et met en forme les couches créées,
+montre au modèle les fichiers de données posés à côté du projet et affiche, dans le plan
+proposé, sur combien d'objets porte chaque étape. Le modèle publié est la version 0.4.0.
 
-**Prévu après la publication** :
+Depuis la démo, le catalogue étendu prévu a été construit : différence, surface, plus
+proche voisin, matrice de distances, jointure de tableau, fusion, statistiques par
+catégorie, longueurs par zone, préparation de réseau, plus court chemin, atlas PDF,
+statistiques zonales, courbes de niveau, vectorisation, alignement de rasters,
+géocodage sur la Base Adresse Nationale. L'isochrone sur un réseau en degrés et le
+terrain sur un MNT en degrés se calculent désormais dans un système en mètres choisi par
+le noyau. Des identifiants restent réservés pour l'hydrologie et la couverture radio.
 
-- le choix automatique des couches de contexte du PDF ;
-- une option « sans changer les couleurs » à l'export ;
-- l'isochrone sur une couche en degrés, et le terrain sur un MNT en degrés.
+**En cours**, dans cet ordre :
+
+1. un plantage occasionnel de `cassini serve` dans la recette automatique ;
+2. `cassini plan` et les mesures du modèle, qui doivent voir les fichiers voisins et le
+   garde-fou comme dans QGIS ;
+3. la vérification d'un plan qui lit un GeoTIFF pas encore ouvert, et le calcul de durée
+   sur un réseau ;
+4. `network.prepare` sur un réseau tiré d'OpenStreetMap ;
+5. la place d'un raster dans l'ordre des couches, et l'opacité des anciens projets ;
+6. la légende de l'atlas (couche perdue, image en couleurs absente) ;
+7. les avertissements en trop au rejeu des anciens journaux ;
+8. une nouvelle famille d'exemples (« ouvrir un fichier listé ») et un ré-entraînement du
+   modèle, qui profitera de toutes les corrections précédentes.
+
+**Prévu ensuite** : le choix automatique des couches de contexte du PDF, et une option
+« sans changer les couleurs » à l'export.
 
 <details>
 <summary><b>Limites connues</b></summary>
@@ -252,19 +279,18 @@ sont réservés pour l'hydrologie et la couverture radio.
   Raster : MNT et rasters de critères en GeoTIFF à une bande.
 - Le noyau ne convertit que des **coordonnées ponctuelles** (WGS84, UTM, MGRS) ;
   toute couche est reprojetée par QGIS (AD-19).
-- Une distance en mètres sur une couche en degrés : pour la zone tampon, le noyau
-  choisit un système en mètres (celui du projet s'il est métrique et pas Mercator,
-  sinon le fuseau UTM de son étendue), et QGIS reprojette une copie temporaire avant le
-  tampon ; c'est journalisé et se rejoue à l'identique. L'isochrone et un MNT en
-  degrés ne le font pas encore.
+- Une distance en mètres sur une couche en degrés (zone tampon, mesures, isochrone,
+  plus court chemin) ou un MNT en degrés : le noyau choisit un système en mètres (celui
+  de la donnée ou du projet s'il est métrique et pas Mercator, sinon le fuseau UTM de
+  l'étendue), et QGIS reprojette une copie temporaire avant le calcul ; c'est journalisé
+  et se rejoue à l'identique.
 - Aucune parité avec QGIS n'est visée ni revendiquée.
-- Le modèle installé (séance 3 de l'ajustement continu, 12 novembre 2026), mesuré
-  avec le garde-fou, sur des phrases qu'il n'a jamais vues : plans 47/48 sans aucune
-  fausse question, questions 47/47, phrases éloignées de l'entraînement 36/40,
-  échelle et UTM 41/44, terrain 38/44, géométrie 43/49, style 36/42, 89/99 commande
-  par commande, gros projet 6/7, et 20/20 dans QGIS sur Annecy, rejeu identique. Son
-  point faible : les plans longs d'urbanisme, à plusieurs conditions. Chaque plan reste affiché et validé avant d'être
-  exécuté.
+- Le modèle publié (0.4.0, entraîné le 27 novembre 2026 sur 8 600 exemples, 285/300 à
+  la validation) couvre les nouvelles commandes de rasters, mais recule sur quelques
+  points connus : le recoupement de deux visées, certaines questions, la surface des
+  entités, l'échelle et l'UTM. Le détail est dans
+  [l'état courant du modèle](docs/entrainement-du-modele.md#état-courant-du-modèle-installé).
+  Chaque plan reste affiché et validé avant d'être exécuté.
 
 </details>
 
@@ -272,23 +298,29 @@ sont réservés pour l'hydrologie et la couverture radio.
 
 La page d'accueil, avec la vidéo, l'installation en trois étapes et les empreintes SHA-256 des installeurs : <https://kevzi.github.io/cassini-gis>.
 
-### Bientôt : deux installeurs
+### Deux installeurs, sous Windows et Linux
 
-À la publication (étape 7), Cassini s'installera en deux temps : **l'extension**
-depuis le dépôt officiel d'extensions de QGIS, et **le moteur Cassini** (le noyau et
-le modèle d'IA) par l'une de deux portes, sous Windows et Linux d'abord.
+Cassini s'installe en deux temps : **l'extension** depuis le dépôt officiel d'extensions
+de QGIS (gestionnaire d'extensions, « Cassini »), et **le moteur Cassini** (le noyau et
+le modèle d'IA) par l'une de deux portes. Les quatre installeurs de la version 0.1.7 et
+leurs empreintes SHA-256 sont sur la page d'accueil.
 
 | | Installeur léger | Installeur complet |
 |---|---|---|
 | **Pour** | un poste avec Internet | un poste isolé du réseau |
+| **Windows** | `.exe` léger | `.exe` complet hors ligne (2,7 Go) |
+| **Linux** | moteur seul, en `.tar` | installeur complet, en `.tar` (2,7 Go) |
 | **Comment** | télécharge une seule fois, pendant l'installation, le noyau et le modèle à des adresses fixes, et vérifie l'empreinte de chaque fichier | un seul fichier qui contient tout |
 | **Mises à jour** | « Mettre à jour Cassini », lancé à la main ; un nouveau modèle s'installe à côté de l'ancien | nouvel installeur complet |
+
+L'installeur Windows n'est pas encore signé : Windows affiche un avertissement à
+l'ouverture ([pourquoi, et comment continuer](https://kevzi.github.io/cassini-gis/avertissement-windows.html)).
 
 Une fois installés, ni le noyau ni l'extension ne touchent plus jamais au réseau.
 Si l'extension ne trouve pas le moteur, elle propose un bouton qui ouvre la page de
 téléchargement dans votre navigateur — elle ne télécharge rien elle-même.
 
-### Aujourd'hui : depuis les sources
+### Depuis les sources
 
 <details>
 <summary><b>Construire et essayer Cassini dans QGIS</b></summary>
@@ -490,10 +522,10 @@ flowchart TB
   phrases de mesure écrites à la main, et chaque barre en compte 40 à 50, refus
   compris. Avant toute installation, la barre de non-oubli compare le candidat au
   modèle en place, barre par barre, à une phrase près
-  ([`non_oubli.py`](training/entrainement/non_oubli.py)). Une seule exception, décidée
-  à la main le 12 novembre 2026 : la séance 3 est installée malgré une baisse sur une
-  barre (phrases éloignées, 39 → 36/40) ; le modèle
-  d'avant reste installé à côté.
+  ([`non_oubli.py`](training/entrainement/non_oubli.py)). Deux exceptions, décidées
+  à la main : la séance 3 le 12 novembre 2026, pour la vidéo (phrases éloignées,
+  39 → 36/40), et le modèle 0.4.0 le 27 novembre 2026, pour les nouvelles commandes de
+  rasters. Le modèle d'avant reste toujours disponible à côté.
 - **Un verrou hors ligne vérifié**, pas seulement promis : la table d'imports du
   binaire Windows ne nomme aucune bibliothèque réseau, l'extension n'importe aucun
   module réseau, et `cargo deny` refuse tout client HTTP et toute couche TLS.
